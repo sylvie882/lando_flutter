@@ -27,14 +27,12 @@ class Product {
       return double.tryParse(value.toString());
     }
 
-    String? image = (json['thumbnail_url'] ??
-            json['image_url'] ??
-            json['thumbnail'] ??
-            json['image'])
-        ?.toString();
-    if (image != null && image.isNotEmpty && !image.startsWith('http')) {
-      image = 'https://api.hypermarket.co.ke/storage/${image.replaceFirst(RegExp(r'^/'), '')}';
-    }
+    final image = ApiClient.instance.imageUrl(
+      json['thumbnail_url'] ??
+          json['image_url'] ??
+          json['thumbnail'] ??
+          json['image'],
+    );
 
     final category = json['category'];
     return Product(
