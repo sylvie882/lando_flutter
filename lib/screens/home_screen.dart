@@ -20,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Product>> _featured;
   late Future<List<Product>> _topDeals;
   late Future<List<Product>> _newArrivals;
+  late Future<List<Product>> _homeProducts;
   late Future<List<Map<String, dynamic>>> _categories;
   late Future<List<Map<String, dynamic>>> _banners;
   final _search = TextEditingController();
@@ -33,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _featured = widget.loadRemoteData ? _loadFeatured() : Future.value(<Product>[]);
     _topDeals = widget.loadRemoteData ? _loadTopDeals() : Future.value(<Product>[]);
     _newArrivals = widget.loadRemoteData ? _loadNewArrivals() : Future.value(<Product>[]);
+    _homeProducts = widget.loadRemoteData ? _loadHomeProducts() : Future.value(<Product>[]);
     _categories = widget.loadRemoteData ? _loadCategories() : Future.value(<Map<String, dynamic>>[]);
     _banners = widget.loadRemoteData ? _loadBanners() : Future.value(<Map<String, dynamic>>[]);
     _startBannerRotation();
@@ -54,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<List<Product>> _loadTopDeals() async {
-    final data = await ApiClient.instance.get('/products/discounted', query: {'per_page': 12});
+    final data = await ApiClient.instance.get('/products/discounted', query: {'per_page': 100});
     final rows = data is Map ? data['data'] : null;
     if (rows is! List) return [];
     return rows.whereType<Map>()
@@ -68,6 +70,16 @@ class _HomeScreenState extends State<HomeScreen> {
       'sort': 'created_at',
       'order': 'desc',
     });
+    final rows = data is Map ? data['data'] : null;
+    if (rows is! List) return [];
+    return rows.whereType<Map>()
+        .map((e) => Product.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+
+  Future<List<Product>> _loadHomeProducts() async {
+    final data = await ApiClient.instance.get('/products', query: {'per_page': 12});
     final rows = data is Map ? data['data'] : null;
     if (rows is! List) return [];
     return rows.whereType<Map>()
@@ -112,10 +124,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _featured = _loadFeatured();
       _topDeals = _loadTopDeals();
       _newArrivals = _loadNewArrivals();
+      _homeProducts = _loadHomeProducts();
       _categories = _loadCategories();
       _banners = _loadBanners();
     });
-    await Future.wait([_featured, _topDeals, _newArrivals, _categories, _banners]);
+    await Future.wait([_featured, _topDeals, _newArrivals, _homeProducts, _categories, _banners]);
   }
 
   @override
@@ -158,15 +171,16 @@ class _HomeScreenState extends State<HomeScreen> {
           SliverToBoxAdapter(child: _header()),
           SliverToBoxAdapter(child: _searchBar()),
           SliverToBoxAdapter(child: _hero()),
-          SliverToBoxAdapter(child: _deliveryStrip()),
-          SliverToBoxAdapter(child: _welcomeOffer()),
+          SliverToBoxAdapter(child: _storeBenefits()),
           SliverToBoxAdapter(child: _sectionTitle('Shop by department', 'All categories', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _categoryRail()),
           SliverToBoxAdapter(child: _topDealsSection()),
-          SliverToBoxAdapter(child: _sectionTitle('Featured for you', 'View all', () => setState(() => _tab = 1))),
+          SliverToBoxAdapter(child: _sectionTitle('Popular in store', 'View all', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _featuredGrid()),
           SliverToBoxAdapter(child: _sectionTitle('New arrivals', 'View all', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _newArrivalsGrid()),
+          SliverToBoxAdapter(child: _sectionTitle('Shop your Favourites', 'Shop all', () => setState(() => _tab = 1))),
+          SliverToBoxAdapter(child: _homeProductsGrid()),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
@@ -186,6 +200,15 @@ class _HomeScreenState extends State<HomeScreen> {
         Text('LANDO', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.1, color: Color(0xFF168447))),
         Text('HYPERMARKET', style: TextStyle(fontSize: 9, letterSpacing: 2.2, fontWeight: FontWeight.w700, color: Color(0xFF65736A))),
       ])),
+      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        TextButton(
+          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact Lando support through the website support page.'))),
+          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 20), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          child: const Text('Support', style: TextStyle(fontSize: 10, color: Color(0xFF344054), fontWeight: FontWeight.w600)),
+        ),
+        const Text('5% OFF first order', style: TextStyle(fontSize: 10, color: Color(0xFF166534), fontWeight: FontWeight.w900)),
+      ]),
+      const SizedBox(width: 8),
       IconButton(onPressed: () => setState(() => _tab = 2), icon: const Icon(Icons.shopping_bag_outlined)),
     ]),
   );
@@ -207,16 +230,21 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget _deliveryStrip() => Container(
-    margin: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-    decoration: BoxDecoration(color: const Color(0xFFEAF5ED), borderRadius: BorderRadius.circular(12)),
-    child: const Row(children: [
-      Icon(Icons.local_shipping_outlined, color: Color(0xFF168447), size: 20),
-      SizedBox(width: 9),
-      Expanded(child: Text('Convenient delivery, right to your door', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF245B39))),
-      ),
-      Icon(Icons.chevron_right, color: Color(0xFF168447)),
+
+  Widget _storeBenefits() => Container(
+    margin: const EdgeInsets.symmetric(vertical: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+    color: const Color(0xFFF7F9F7),
+    child: const Column(children: [
+      Row(children: [
+        Expanded(child: _BenefitItem(text: 'Fresh picks every day')),
+        Expanded(child: _BenefitItem(text: 'Secure checkout')),
+      ]),
+      SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: _BenefitItem(text: 'Pay with M-Pesa')),
+        Expanded(child: _BenefitItem(text: 'Convenient local delivery')),
+      ]),
     ]),
   );
 
@@ -226,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final banners = snapshot.data ?? [];
       if (banners.isEmpty) {
         return Container(
-          height: 240,
+          height: 300,
           margin: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
@@ -246,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return Column(children: [
         SizedBox(
-          height: 240,
+          height: 300,
           child: PageView.builder(
             controller: _bannerController,
             itemCount: banners.length,
@@ -296,23 +324,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
       ]);
     },
-  );
-
-  Widget _welcomeOffer() => Container(
-    margin: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFF5E8),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: const Row(children: [
-      Icon(Icons.local_offer_outlined, color: Color(0xFFB96A18)),
-      SizedBox(width: 10),
-      Expanded(child: Text(
-        'Enjoy 5% off your first order. Shop as a guest or create an account.',
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF704214)),
-      )),
-    ]),
   );
 
   Widget _sectionTitle(String title, String action, VoidCallback onTap) => Padding(
@@ -387,7 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Wrap(
             spacing: 10,
             runSpacing: 12,
-            children: products.take(8).map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
+            children: products.take(12).map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
           ),
         );
       });
@@ -480,6 +491,29 @@ class _HomeScreenState extends State<HomeScreen> {
     ]),
   );
 
+
+  Widget _homeProductsGrid() => FutureBuilder<List<Product>>(
+    future: _homeProducts,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError || (snapshot.data ?? []).isEmpty) return const SizedBox.shrink();
+      final products = snapshot.data!;
+      return LayoutBuilder(builder: (context, constraints) {
+        final width = (constraints.maxWidth - 46) / 2;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 12,
+            children: products.map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
+          ),
+        );
+      });
+    },
+  );
+
   Widget _catalogContent() => Column(children: [
     Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 12), child: Row(children: [
       const Expanded(child: Text('Shop all', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
@@ -538,4 +572,17 @@ class _HomeScreenState extends State<HomeScreen> {
       TextButton(onPressed: _refresh, child: const Text('Try again')),
     ])),
   );
+}
+
+ 
+class _BenefitItem extends StatelessWidget {
+  const _BenefitItem({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+    const Icon(Icons.check_circle, color: Color(0xFF166534), size: 15),
+    const SizedBox(width: 7),
+    Expanded(child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF344054)))),
+  ]);
 }
