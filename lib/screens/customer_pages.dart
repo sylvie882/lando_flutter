@@ -375,5 +375,31 @@ class _SubscriptionsPageState extends State<SubscriptionsPage>{
   });
  }));
 }
-class SubscriptionHistoryPage extends StatefulWidget{const SubscriptionHistoryPage({super.key,required this.subscriptionId});final int subscriptionId;@override State<SubscriptionHistoryPage> createState()=>_SubscriptionHistoryPageState();}
-class _SubscriptionHistoryPageState extends State<SubscriptionHistoryPage>{late Future<dynamic> _future;@override void initState(){super.initState();_future=ApiClient.instance.get('/subscriptions/${widget.subscriptionId}/history');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Subscription history')),body:FutureBuilder<dynamic>(future:_future,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.cloud_off,'Unable to load history',ApiClient.instance.errorMessage(s.error!));final data=s.data;final orders=data is Map&&data['orders'] is Map?(data['orders']['data'] as List? ?? []):[];if(orders.isEmpty)return _empty(Icons.history,'No delivery history','Completed subscription deliveries will appear here.');return ListView(children:orders.map<Widget>((o)=>ListTile(title:Text(o['order_number']?.toString()??'Order'),subtitle:Text(o['status']?.toString()??''))).toList());})}
+class SubscriptionHistoryPage extends StatefulWidget {
+  const SubscriptionHistoryPage({super.key,required this.subscriptionId});
+  final int subscriptionId;
+  @override State<SubscriptionHistoryPage> createState()=>_SubscriptionHistoryPageState();
+}
+class _SubscriptionHistoryPageState extends State<SubscriptionHistoryPage> {
+  late Future<dynamic> _future;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/subscriptions/${widget.subscriptionId}/history');}
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Subscription history')),
+    body:FutureBuilder<dynamic>(
+      future:_future,
+      builder:(context,snapshot){
+        if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+        if(snapshot.hasError)return _empty(Icons.cloud_off,'Unable to load history',ApiClient.instance.errorMessage(snapshot.error!));
+        final data=snapshot.data;
+        final orders=data is Map&&data['orders'] is Map?(data['orders']['data'] as List? ?? []):[];
+        if(orders.isEmpty)return _empty(Icons.history,'No delivery history','Completed subscription deliveries will appear here.');
+        return ListView(
+          children:orders.map<Widget>((order)=>ListTile(
+            title:Text(order['order_number']?.toString()??'Order'),
+            subtitle:Text(order['status']?.toString()??''),
+          )).toList(),
+        );
+      },
+    ),
+  );
+}
