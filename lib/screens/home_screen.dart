@@ -240,12 +240,12 @@ class _HomeScreenState extends State<HomeScreen> {
     child: Row(children: [
       Container(
         width: 42, height: 42,
-        decoration: BoxDecoration(color: const Color(0xFF166534), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: const Color(0xFF004E9A), borderRadius: BorderRadius.circular(12)),
         child: const Icon(Icons.shopping_basket_rounded, color: Colors.white, size: 25),
       ),
       const SizedBox(width: 10),
       const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('LANDO', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.1, color: Color(0xFF166534))),
+        Text('LANDO', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.1, color: Color(0xFF004E9A))),
         Text('HYPERMARKET', style: TextStyle(fontSize: 9, letterSpacing: 2.2, fontWeight: FontWeight.w700, color: Color(0xFF65736A))),
       ])),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -254,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 20), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
           child: const Text('Support', style: TextStyle(fontSize: 10, color: Color(0xFF344054), fontWeight: FontWeight.w600)),
         ),
-        const Text('5% OFF first order', style: TextStyle(fontSize: 10, color: Color(0xFF166534), fontWeight: FontWeight.w900)),
+        const Text('5% OFF first order', style: TextStyle(fontSize: 10, color: Color(0xFF004E9A), fontWeight: FontWeight.w900)),
       ]),
       const SizedBox(width: 8),
       IconButton(onPressed: () => setState(() => _tab = 2), icon: const Icon(Icons.shopping_bag_outlined)),
@@ -290,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             gradient: const LinearGradient(
-              colors: [Color(0xFF14532D), Color(0xFF166534)],
+              colors: [Color(0xFF003B6F), Color(0xFF004E9A)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -348,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 6,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
-                  color: index == _bannerIndex ? const Color(0xFF166534) : const Color(0xFFD5DED8),
+                  color: index == _bannerIndex ? const Color(0xFF004E9A) : const Color(0xFFD5DED8),
                   borderRadius: BorderRadius.circular(8),
                 ),
               )),
@@ -362,7 +362,7 @@ class _HomeScreenState extends State<HomeScreen> {
     padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
     child: Row(children: [
       Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1C2921)))),
-      TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700))),
+      TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: Color(0xFF004E9A), fontWeight: FontWeight.w700))),
     ]),
   );
 
@@ -399,7 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: 112,
                       height: 112,
                       child: image == null
-                        ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF166534), size: 32))
+                        ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF004E9A), size: 32))
                         : CachedNetworkImage(
                             imageUrl: image,
                             fit: BoxFit.contain,
@@ -507,7 +507,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w600)),
           const SizedBox(height: 7),
-          Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF166534))),
+          Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF004E9A))),
           if (product.discountedPrice != null) Text('KSh ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10, decoration: TextDecoration.lineThrough, color: Colors.black45)),
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: TextButton(
