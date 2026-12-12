@@ -73,8 +73,61 @@ class _OrdersPageState extends State<OrdersPage>{late Future<dynamic> _f;@overri
 }
 class WishlistPage extends StatefulWidget{const WishlistPage({super.key});@override State<WishlistPage> createState()=>_WishlistPageState();}
 class _WishlistPageState extends State<WishlistPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/wishlist');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view saved products',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? s.data['wishlist'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.favorite_border,'Nothing saved yet','Products you save will appear here.');return ListView(children:rows.map<Widget>((e)=>ListTile(title:Text((e is Map?(e['product']?['name']??e['name']):'Saved product').toString()))).toList());}));}
-class AddressesPage extends StatefulWidget{const AddressesPage({super.key});@override State<AddressesPage> createState()=>_AddressesPageState();}
-class _AddressesPageState extends State<AddressesPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/addresses');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Delivery addresses')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to manage addresses',ApiClient.instance.errorMessage(s.error!));final rows=s.data is List?s.data as List:[];if(rows.isEmpty)return _empty(Icons.location_on_outlined,'No saved addresses','Add an address during checkout.');return ListView(children:rows.map<Widget>((e)=>ListTile(leading:const Icon(Icons.location_on,color:_green),title:Text(e['label']?.toString()??'Address'),subtitle:Text('${e['address_line_1']??''}, ${e['city']??''}'))).toList());}));}
+class AddressesPage extends StatefulWidget {
+  const AddressesPage({super.key});
+  @override State<AddressesPage> createState()=>_AddressesPageState();
+}
+class _AddressesPageState extends State<AddressesPage>{
+  late Future<dynamic> _future;
+  @override void initState(){super.initState();_future=_load();}
+  Future<dynamic> _load()=>ApiClient.instance.get('/addresses');
+  void _refresh()=>setState(()=>_future=_load());
+  Future<void> _addAddress() async {
+    final fields=<String,TextEditingController>{
+      'label':TextEditingController(text:'Home'),
+      'contact_name':TextEditingController(),
+      'contact_phone':TextEditingController(),
+      'address_line_1':TextEditingController(),
+      'address_line_2':TextEditingController(),
+      'city':TextEditingController(text:'Nairobi'),
+      'state':TextEditingController(text:'Nairobi County'),
+      'country':TextEditingController(text:'Kenya'),
+      'postal_code':TextEditingController(text:'00100'),
+    };
+    final formKey=GlobalKey<FormState>();
+    final saved=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+      title:const Text('Add delivery address'),
+      content:SizedBox(width:420,child:Form(key:formKey,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:fields.entries.map((entry)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(controller:entry.value,decoration:InputDecoration(labelText:entry.key.replaceAll('_',' ')),validator:(v)=>['label','contact_name','contact_phone','address_line_1','city','state','country','postal_code'].contains(entry.key)&&(v==null||v.trim().isEmpty)?'Required':null))).toList()))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,formKey.currentState!.validate()),child:const Text('Save address'))],
+    ));
+    if(saved==true){
+      try{await ApiClient.instance.post('/addresses',data:{for(final entry in fields.entries)entry.key:entry.value.text.trim(),'is_default':false});_refresh();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Address saved')));}
+      catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}
+    }
+    for(final c in fields.values){c.dispose();}
+  }
+  Future<void> _setDefault(dynamic address) async {try{await ApiClient.instance.post('/addresses/${address['id']}/default');_refresh();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}}
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Delivery addresses'),actions:[IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh))]),
+    floatingActionButton:FloatingActionButton.extended(onPressed:_addAddress,backgroundColor:_green,foregroundColor:Colors.white,icon:const Icon(Icons.add),label:const Text('Add address')),
+    body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
+      if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(s.hasError)return _empty(Icons.lock_outline,'Sign in to manage addresses',ApiClient.instance.errorMessage(s.error!));
+      final rows=s.data is List?s.data as List:[];
+      if(rows.isEmpty)return _empty(Icons.location_on_outlined,'No saved addresses','Add your first delivery address.');
+      return ListView.builder(padding:const EdgeInsets.all(12),itemCount:rows.length,itemBuilder:(context,index){
+        final a=rows[index] as Map;final isDefault=a['is_default']==true;
+        return Card(child:ListTile(
+          leading:const Icon(Icons.location_on,color:_green),
+          title:Text(a['label']?.toString()??'Address',style:const TextStyle(fontWeight:FontWeight.w800)),
+          subtitle:Text('${a['contact_name']??''} • ${a['address_line_1']??''}, ${a['city']??''}\n${a['contact_phone']??''}'),
+          isThreeLine:true,
+          trailing:isDefault?const Icon(Icons.check_circle,color:_green):TextButton(onPressed:()=>_setDefault(a),child:const Text('Set default')),
+        ));
+      });
+    }),
+  );
+}
 class TrackOrderPage extends StatefulWidget{const TrackOrderPage({super.key});@override State<TrackOrderPage> createState()=>_TrackOrderPageState();}
 class _TrackOrderPageState extends State<TrackOrderPage>{final _id=TextEditingController();dynamic _result;String? _error;bool _busy=false;Future<void> _track()async{setState(()=>_busy=true);try{_result=await ApiClient.instance.post('/track-order',data:{'tracking_number':_id.text.trim()});_error=null;}catch(e){_error=ApiClient.instance.errorMessage(e);}finally{if(mounted)setState(()=>_busy=false);}}@override void dispose(){_id.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Track your order')),body:ListView(padding:const EdgeInsets.all(18),children:[const Text('Enter your tracking number for the latest delivery update.'),const SizedBox(height:12),TextField(controller:_id,decoration:const InputDecoration(labelText:'Tracking number',border:OutlineInputBorder())),const SizedBox(height:12),FilledButton(onPressed:_busy?null:_track,child:_busy?const CircularProgressIndicator():const Text('Track order')),if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.red)),if(_result!=null)Card(child:Padding(padding:const EdgeInsets.all(14),child:Text(_result.toString())))]));}
 class SupportPage extends StatelessWidget{const SupportPage({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Customer support')),body:const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('For order, delivery or payment assistance, contact Lando Hypermarket customer support.'))));}
