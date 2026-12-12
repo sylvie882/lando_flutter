@@ -8,7 +8,8 @@ void main() {
 }
 
 class LandoApp extends StatelessWidget {
-  const LandoApp({super.key});
+  const LandoApp({super.key, this.enableRemoteData = true});
+  final bool enableRemoteData;
 
   static const green = Color(0xFF168447);
 
@@ -32,7 +33,7 @@ class LandoApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
-      home: const HomeScreen(),
+      home: HomeScreen(loadRemoteData: enableRemoteData),
     );
   }
 }
