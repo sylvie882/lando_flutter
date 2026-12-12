@@ -55,7 +55,7 @@ class _CheckoutPageState extends State<CheckoutPage>{
  if(_checkoutId!=null && !_paid)OutlinedButton(onPressed:_busy?null:_check,child:const Text('Refresh payment status')),
  if(_paymentFailed)OutlinedButton(onPressed:_busy?null:_retryPayment,child:const Text('Try M-Pesa again')),
  if(_paid)FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderDetailPage(orderId:_orderId??0))),child:const Text('View order')),
- FilledButton(onPressed:_busy||_checkoutId!=null?null:_place,child:_busy?const CircularProgressIndicator():const Text('Place order & pay')),
+ FilledButton(onPressed:_busy||_checkoutId!=null||_orderId!=null?null:_place,child:_busy?const CircularProgressIndicator():const Text('Place order & pay')),
  if(_orderNumber!=null)Text('Order: $_orderNumber',textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:24)
  ]));
 }
