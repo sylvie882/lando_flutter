@@ -357,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF168447), size: 32))
                         : CachedNetworkImage(
                             imageUrl: image,
-                            fit: BoxFit.cover,
+                            fit: BoxFit.contain,
                             placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)),
                             errorWidget: (_, _, _) => Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.image_not_supported_outlined, color: Colors.black26)),
                           ),
