@@ -408,6 +408,58 @@ class _SubscriptionHistoryPageState extends State<SubscriptionHistoryPage> {
   );
 }
 
-class PromotionsPage extends StatefulWidget{const PromotionsPage({super.key});@override State<PromotionsPage> createState()=>_PromotionsPageState();}
-class _PromotionsPageState extends State<PromotionsPage>{late Future<dynamic> _future;@override void initState(){super.initState();_future=ApiClient.instance.get('/promotions');}
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Deals & promotions')),body:FutureBuilder<dynamic>(future:_future,builder:(context,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.cloud_off,'Unable to load promotions',ApiClient.instance.errorMessage(s.error!));final rows=s.data is List?s.data as List:[];if(rows.isEmpty)return _empty(Icons.local_offer_outlined,'No active promotions','Check back for current Lando offers.');return ListView.builder(padding:const EdgeInsets.all(12),itemCount:rows.length,itemBuilder:(context,index){final p=rows[index] as Map;return Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(p['name']?.toString()??'Special offer',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),if(p['description']!=null)Padding(padding:const EdgeInsets.only(top:5),child:Text(p['description'].toString())),const SizedBox(height:10),Row(children:[Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:const Color(0xFFE7F4EB),borderRadius:BorderRadius.circular(8)),child:Text(p['code']?.toString()??'',style:const TextStyle(color:_green,fontWeight:FontWeight.w900,letterSpacing:1))),const Spacer(),Text(p['type']=='percentage'?' ${p['discount_value']}% off':p['type']=='fixed_amount'?'KSh ${p['discount_value']} off':p['type']?.toString()??'Offer',style:const TextStyle(fontWeight:FontWeight.w800,color:_green))]),if(p['valid_until']!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text('Valid until ${p['valid_until']}',style:const TextStyle(fontSize:11,color:Colors.black54)))])));});}));}}
+class PromotionsPage extends StatefulWidget {
+  const PromotionsPage({super.key});
+  @override State<PromotionsPage> createState()=>_PromotionsPageState();
+}
+class _PromotionsPageState extends State<PromotionsPage> {
+  late Future<dynamic> _future;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/promotions');}
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Deals & promotions')),
+    body:FutureBuilder<dynamic>(
+      future:_future,
+      builder:(context,snapshot){
+        if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+        if(snapshot.hasError)return _empty(Icons.cloud_off,'Unable to load promotions',ApiClient.instance.errorMessage(snapshot.error!));
+        final rows=snapshot.data is List?snapshot.data as List:[];
+        if(rows.isEmpty)return _empty(Icons.local_offer_outlined,'No active promotions','Check back for current Lando offers.');
+        return ListView.builder(
+          padding:const EdgeInsets.all(12),
+          itemCount:rows.length,
+          itemBuilder:(context,index){
+            final promotion=rows[index] as Map;
+            final type=promotion['type']?.toString()??'offer';
+            final value=promotion['discount_value']?.toString()??'';
+            final offer=type=='percentage'?'$value% off':type=='fixed_amount'?'KSh $value off':type;
+            return Card(
+              child:Padding(
+                padding:const EdgeInsets.all(16),
+                child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.start,
+                  children:[
+                    Text(promotion['name']?.toString()??'Special offer',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+                    if(promotion['description']!=null)Padding(padding:const EdgeInsets.only(top:5),child:Text(promotion['description'].toString())),
+                    const SizedBox(height:10),
+                    Row(
+                      children:[
+                        Container(
+                          padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),
+                          decoration:BoxDecoration(color:const Color(0xFFE7F4EB),borderRadius:BorderRadius.circular(8)),
+                          child:Text(promotion['code']?.toString()??'',style:const TextStyle(color:_green,fontWeight:FontWeight.w900,letterSpacing:1)),
+                        ),
+                        const Spacer(),
+                        Text(offer,style:const TextStyle(fontWeight:FontWeight.w800,color:_green)),
+                      ],
+                    ),
+                    if(promotion['valid_until']!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text('Valid until ${promotion['valid_until']}',style:const TextStyle(fontSize:11,color:Colors.black54))),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
+}
