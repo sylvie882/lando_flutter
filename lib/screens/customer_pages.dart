@@ -26,7 +26,7 @@ class _BasketPageState extends State<BasketPage> {
 class CheckoutPage extends StatefulWidget { const CheckoutPage({super.key}); @override State<CheckoutPage> createState()=>_CheckoutPageState(); }
 class _CheckoutPageState extends State<CheckoutPage>{
  final _name=TextEditingController(),_email=TextEditingController(),_phone=TextEditingController(),_address=TextEditingController(),_city=TextEditingController(text:'Nairobi'),_postal=TextEditingController(text:'00100'),_mpesa=TextEditingController(),_notes=TextEditingController();
- String _shipping='standard'; bool _busy=false; bool _signedIn=false; bool _sessionReady=false; List<dynamic> _addresses=[]; int? _selectedAddressId; String? _message,_checkoutId,_orderNumber;
+ String _shipping='standard'; bool _busy=false; bool _signedIn=false; bool _sessionReady=false; List<dynamic> _addresses=[]; int? _selectedAddressId; String? _message,_checkoutId,_orderNumber; int? _orderId; bool _paid=false; bool _paymentFailed=false;
  @override void initState(){super.initState();_prepareSession();}
  Future<void> _prepareSession() async { _signedIn=await ApiClient.instance.isSignedIn; if(_signedIn){try{final data=await ApiClient.instance.get('/addresses');if(data is List){_addresses=data;if(_addresses.isNotEmpty){_selectedAddressId=int.tryParse(_addresses.first['id'].toString());}}}catch(_){}} if(mounted)setState(()=>_sessionReady=true);}
  @override void dispose(){for(final c in [_name,_email,_phone,_address,_city,_postal,_mpesa,_notes]){c.dispose();}super.dispose();}
@@ -34,14 +34,15 @@ class _CheckoutPageState extends State<CheckoutPage>{
   if(_mpesa.text.trim().isEmpty || (!_signedIn && [_name,_email,_phone,_address,_city,_postal].any((c)=>c.text.trim().isEmpty)) || (_signedIn && _selectedAddressId==null)){setState(()=>_message='Complete the required delivery and payment details.');return;}
   setState(()=>_busy=true);try{
    final checkoutData=<String,dynamic>{'payment_method':'mpesa','shipping_method':_shipping,'notes':_notes.text.trim()}; if(_signedIn){checkoutData['address_id']=_selectedAddressId;}else{checkoutData.addAll({'guest_name':_name.text.trim(),'guest_email':_email.text.trim(),'guest_phone':_phone.text.trim(),'guest_address_line_1':_address.text.trim(),'guest_city':_city.text.trim(),'guest_country':'Kenya','guest_postal_code':_postal.text.trim()});} final created=await ApiClient.instance.post('/checkout',data:checkoutData);
-   final order=created is Map?created['order']:null;final id=order is Map?order['id']:null;_orderNumber=order is Map?order['order_number']?.toString():null;
+   final order=created is Map?created['order']:null;final id=order is Map?order['id']:null;_orderNumber=order is Map?order['order_number']?.toString():null; _orderId=int.tryParse(id.toString());
    if(id==null)throw Exception('Order created but no order identifier was returned.');
    final pay=await ApiClient.instance.post('/orders/$id/pay',data:{'payment_method':'mpesa','payment_details':{'phone_number':_mpesa.text.trim()}});
    _checkoutId=pay is Map?pay['checkout_request_id']?.toString():null;
    setState(()=>_message='M-Pesa request sent. Check your phone and enter your PIN. Payment confirmation comes from Safaricom.');
   }catch(e){setState(()=>_message=ApiClient.instance.errorMessage(e));}finally{if(mounted)setState(()=>_busy=false);}
  }
- Future<void> _check() async{if(_checkoutId==null)return;setState(()=>_busy=true);try{final r=await ApiClient.instance.get('/mpesa/query/$_checkoutId');setState(()=>_message='Payment status response: $r');}catch(e){setState(()=>_message=ApiClient.instance.errorMessage(e));}finally{if(mounted)setState(()=>_busy=false);}}
+ Future<void> _check() async{if(_checkoutId==null)return;setState(()=>_busy=true);try{final r=await ApiClient.instance.get('/mpesa/query/$_checkoutId');final status=r is Map?(r['status']??'pending').toString():'pending';setState(()=>{_paid=status=='completed',_paymentFailed=status=='failed',_message:status=='completed'?'Payment confirmed by Safaricom. Your order is being processed.':status=='failed'?'M-Pesa payment was not completed. You can try again.':'Payment is still pending. Complete the prompt on your phone and check again.'});}catch(e){setState(()=>_message=ApiClient.instance.errorMessage(e));}finally{if(mounted)setState(()=>_busy=false);}}
+ Future<void> _retryPayment() async {if(_orderId==null)return;setState(()=>_busy=true);try{final r=await ApiClient.instance.post('/orders/$_orderId/pay',data:{'payment_method':'mpesa','payment_details':{'phone_number':_mpesa.text.trim()}});_checkoutId=r is Map?r['checkout_request_id']?.toString():null;setState(()=>{_paymentFailed=false,_message='A new M-Pesa prompt has been sent. Enter your PIN.'});}catch(e){setState(()=>_message=ApiClient.instance.errorMessage(e));}finally{if(mounted)setState(()=>_busy=false);}}
  Widget _field(String label,TextEditingController c,{TextInputType? type})=>Padding(padding:const EdgeInsets.only(bottom:11),child:TextField(controller:c,keyboardType:type,decoration:InputDecoration(labelText:label,filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none))));
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Checkout')),body:ListView(padding:const EdgeInsets.all(18),children:[
  const Text('Delivery details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),const SizedBox(height:12),
@@ -50,7 +51,9 @@ class _CheckoutPageState extends State<CheckoutPage>{
  const SizedBox(height:20),const Text('Payment method',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.phone_android,color:_green),title:Text('M-Pesa STK Push'),subtitle:Text('Enter your Safaricom number to receive a payment prompt.')),
  _field('M-Pesa phone number *',_mpesa,type:TextInputType.phone),_field('Order notes (optional)',_notes),
  if(_message!=null)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(_message!)),
- if(_checkoutId!=null)OutlinedButton(onPressed:_busy?null:_check,child:const Text('Refresh payment status')),
+ if(_checkoutId!=null && !_paid)OutlinedButton(onPressed:_busy?null:_check,child:const Text('Refresh payment status')),
+ if(_paymentFailed)OutlinedButton(onPressed:_busy?null:_retryPayment,child:const Text('Try M-Pesa again')),
+ if(_paid)FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderDetailPage(orderId:_orderId??0))),child:const Text('View order')),
  FilledButton(onPressed:_busy||_checkoutId!=null?null:_place,child:_busy?const CircularProgressIndicator():const Text('Place order & pay')),
  if(_orderNumber!=null)Text('Order: $_orderNumber',textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:24)
  ]));
