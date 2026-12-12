@@ -4,10 +4,10 @@ import '../data/api_client.dart';
 
 const _green = Color(0xFF168447);
 
-class BasketPage extends StatefulWidget { const BasketPage({super.key}); @override State<BasketPage> createState() => _BasketPageState(); }
+class BasketPage extends StatefulWidget { const BasketPage({super.key, this.loadRemoteData = true}); final bool loadRemoteData; @override State<BasketPage> createState() => _BasketPageState(); }
 class _BasketPageState extends State<BasketPage> {
   late Future<dynamic> _cart;
-  @override void initState() { super.initState(); _cart = _load(); }
+  @override void initState() { super.initState(); _cart = widget.loadRemoteData ? _load() : Future.value({'cart': {'items': []}, 'total': 0}); }
   Future<dynamic> _load() => ApiClient.instance.get('/cart');
   void _reload() => setState(() => _cart = _load());
   List<dynamic> _items(dynamic data) { if (data is! Map) return []; final cart=data['cart']; if(cart is Map && cart['items'] is List) return cart['items'] as List; if(data['items'] is List) return data['items'] as List; return []; }
@@ -109,8 +109,8 @@ class _OrdersPageState extends State<OrdersPage> {
     ),
   );
 }
-class WishlistPage extends StatefulWidget{const WishlistPage({super.key});@override State<WishlistPage> createState()=>_WishlistPageState();}
-class _WishlistPageState extends State<WishlistPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/wishlist');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view saved products',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? s.data['wishlist'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.favorite_border,'Nothing saved yet','Products you save will appear here.');return ListView(children:rows.map<Widget>((e)=>ListTile(title:Text((e is Map?(e['product']?['name']??e['name']):'Saved product').toString()))).toList());}));}
+class WishlistPage extends StatefulWidget{const WishlistPage({super.key,this.loadRemoteData=true});final bool loadRemoteData;@override State<WishlistPage> createState()=>_WishlistPageState();}
+class _WishlistPageState extends State<WishlistPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=widget.loadRemoteData?ApiClient.instance.get('/wishlist'):Future.value([]);}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view saved products',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? s.data['wishlist'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.favorite_border,'Nothing saved yet','Products you save will appear here.');return ListView(children:rows.map<Widget>((e)=>ListTile(title:Text((e is Map?(e['product']?['name']??e['name']):'Saved product').toString()))).toList());}));}
 class AddressesPage extends StatefulWidget {
   const AddressesPage({super.key});
   @override State<AddressesPage> createState()=>_AddressesPageState();
