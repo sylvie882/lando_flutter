@@ -14,6 +14,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+  int? _selectedCategoryId;
   late Future<List<Product>> _featured;
   late Future<List<Map<String, dynamic>>> _categories;
   final _search = TextEditingController();
@@ -200,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
             final name = (categories[index]['name'] ?? 'Shop').toString();
             return InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() => _tab = 1),
+              onTap: () => setState(() { _selectedCategoryId = int.tryParse(categories[index]['id']?.toString() ?? ''); _tab = 1; }),
               child: Container(
                 width: 104,
                 padding: const EdgeInsets.all(12),
@@ -283,6 +284,23 @@ class _HomeScreenState extends State<HomeScreen> {
       const Expanded(child: Text('Shop all', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
       IconButton(onPressed: () => setState(() => _tab = 0), icon: const Icon(Icons.home_outlined)),
     ])),
+    SizedBox(height: 58, child: FutureBuilder<List<Map<String,dynamic>>>(
+      future: _categories,
+      builder: (context,snapshot) {
+        final rows=snapshot.data ?? [];
+        return ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          children: [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: const Text('All'), selected: _selectedCategoryId == null, onSelected: (_) => setState(() => _selectedCategoryId = null))),
+            ...rows.map((category) {
+              final id=int.tryParse(category['id']?.toString() ?? '');
+              return Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text((category['name'] ?? 'Category').toString()), selected: id != null && id == _selectedCategoryId, onSelected: (_) => setState(() => _selectedCategoryId = id)));
+            }),
+          ],
+        );
+      },
+    )),
     Expanded(child: FutureBuilder<List<Product>>(
       future: _loadAllProducts(),
       builder: (context, snapshot) {
@@ -304,7 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ]);
 
   Future<List<Product>> _loadAllProducts() async {
-    final data = await ApiClient.instance.get('/products', query: {'per_page': 40, if (_search.text.trim().isNotEmpty) 'search': _search.text.trim()});
+    final data = await ApiClient.instance.get('/products', query: {'per_page': 40, if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(), if (_selectedCategoryId != null) 'category_id': _selectedCategoryId});
     final rows = data is Map ? data['data'] : null;
     if (rows is! List) return [];
     return rows.whereType<Map>().map((e) => Product.fromJson(Map<String, dynamic>.from(e))).toList();
