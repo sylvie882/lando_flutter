@@ -1,20 +1,45 @@
+import 'dart:math';
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
   ApiClient._() {
-    dio = Dio(BaseOptions(
-      baseUrl: 'https://api.hypermarket.co.ke/api',
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 20),
-      headers: {'Accept': 'application/json'},
-    ));
+    dio = Dio(BaseOptions(baseUrl: 'https://api.hypermarket.co.ke/api', connectTimeout: const Duration(seconds: 15), receiveTimeout: const Duration(seconds: 25), headers: {'Accept': 'application/json'}));
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) async {
+      final token = await _storage.read(key: 'auth_token');
+      options.headers['X-Guest-Id'] = await _guestId();
+      if (token != null && token.isNotEmpty) options.headers['Authorization'] = 'Bearer $token';
+      handler.next(options);
+    }));
   }
-
   static final ApiClient instance = ApiClient._();
+  static const FlutterSecureStorage _storage = FlutterSecureStorage();
   late final Dio dio;
-
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
-    final response = await dio.get(path, queryParameters: query);
-    return response.data;
+  Future<String> _guestId() async {
+    final prefs = await SharedPreferences.getInstance();
+    var id = prefs.getString('lando_guest_id');
+    if (id == null || id.isEmpty) {
+      id = 'lando-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
+      await prefs.setString('lando_guest_id', id);
+    }
+    return id;
+  }
+  Future<void> saveToken(String token) => _storage.write(key: 'auth_token', value: token);
+  Future<void> clearToken() => _storage.delete(key: 'auth_token');
+  Future<bool> get isSignedIn async => (await _storage.read(key: 'auth_token'))?.isNotEmpty == true;
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => (await dio.get(path, queryParameters: query)).data;
+  Future<dynamic> post(String path, {Object? data}) async => (await dio.post(path, data: data)).data;
+  Future<dynamic> put(String path, {Object? data}) async => (await dio.put(path, data: data)).data;
+  Future<dynamic> delete(String path) async => (await dio.delete(path)).data;
+  String errorMessage(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['message'] != null) return data['message'].toString();
+      if (error.response?.statusCode == 401) return 'Please sign in to continue.';
+      if (error.response?.statusCode == 422) return 'Please check the information and try again.';
+      return error.message ?? 'Unable to connect. Please try again.';
+    }
+    return error.toString().replaceFirst('Exception: ', '');
   }
 }
