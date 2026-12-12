@@ -1,3 +1,5 @@
+import '../data/api_client.dart';
+
 class Product {
   const Product({
     required this.id,
