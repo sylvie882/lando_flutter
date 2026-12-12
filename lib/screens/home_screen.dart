@@ -18,6 +18,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
   int? _selectedCategoryId;
   late Future<List<Product>> _featured;
+  late Future<List<Product>> _newArrivals;
   late Future<List<Map<String, dynamic>>> _categories;
   late Future<List<Map<String, dynamic>>> _banners;
   final _search = TextEditingController();
@@ -29,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _featured = widget.loadRemoteData ? _loadFeatured() : Future.value(<Product>[]);
+    _newArrivals = widget.loadRemoteData ? _loadNewArrivals() : Future.value(<Product>[]);
     _categories = widget.loadRemoteData ? _loadCategories() : Future.value(<Map<String, dynamic>>[]);
     _banners = widget.loadRemoteData ? _loadBanners() : Future.value(<Map<String, dynamic>>[]);
     _startBannerRotation();
@@ -47,6 +49,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final rows = data is List ? data : (data is Map ? data['data'] : null);
     if (rows is! List) return [];
     return rows.whereType<Map>().map((e) => Product.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<List<Product>> _loadNewArrivals() async {
+    final data = await ApiClient.instance.get('/products', query: {
+      'per_page': 12,
+      'sort': 'created_at',
+      'order': 'desc',
+    });
+    final rows = data is Map ? data['data'] : null;
+    if (rows is! List) return [];
+    return rows.whereType<Map>()
+        .map((e) => Product.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<List<Map<String, dynamic>>> _loadCategories() async {
@@ -84,10 +99,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refresh() async {
     setState(() {
       _featured = _loadFeatured();
+      _newArrivals = _loadNewArrivals();
       _categories = _loadCategories();
       _banners = _loadBanners();
     });
-    await Future.wait([_featured, _categories, _banners]);
+    await Future.wait([_featured, _newArrivals, _categories, _banners]);
   }
 
   @override
@@ -136,6 +152,8 @@ class _HomeScreenState extends State<HomeScreen> {
           SliverToBoxAdapter(child: _categoryRail()),
           SliverToBoxAdapter(child: _sectionTitle('Featured for you', 'View all', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _featuredGrid()),
+          SliverToBoxAdapter(child: _sectionTitle('New arrivals', 'View all', () => setState(() => _tab = 1))),
+          SliverToBoxAdapter(child: _newArrivalsGrid()),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
@@ -350,6 +368,28 @@ class _HomeScreenState extends State<HomeScreen> {
       if (snapshot.hasError) return _errorPanel('Could not load products. Pull down to retry.');
       final products = snapshot.data ?? [];
       if (products.isEmpty) return const Padding(padding: EdgeInsets.all(22), child: Center(child: Text('New products are coming soon.')));
+      return LayoutBuilder(builder: (context, constraints) {
+        final width = (constraints.maxWidth - 46) / 2;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 12,
+            children: products.take(8).map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
+          ),
+        );
+      });
+    },
+  );
+
+  Widget _newArrivalsGrid() => FutureBuilder<List<Product>>(
+    future: _newArrivals,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError || (snapshot.data ?? []).isEmpty) return const SizedBox.shrink();
+      final products = snapshot.data!;
       return LayoutBuilder(builder: (context, constraints) {
         final width = (constraints.maxWidth - 46) / 2;
         return Padding(
