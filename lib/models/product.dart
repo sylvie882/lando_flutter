@@ -32,6 +32,7 @@ class Product {
     final image = ApiClient.instance.imageUrl(
       json['thumbnail_url'] ??
           json['image_url'] ??
+          json['main_image'] ??
           json['thumbnail'] ??
           json['image'],
     );
