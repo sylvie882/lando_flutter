@@ -469,13 +469,18 @@ class _HomeScreenState extends State<HomeScreen> {
       return Column(children: [
         _sectionTitle('Top deals', 'View all', () => setState(() => _tab = 1)),
         LayoutBuilder(builder: (context, constraints) {
-          final width = (constraints.maxWidth - 46) / 2;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 12,
-              children: products.take(8).map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
+          final width = (constraints.maxWidth * 0.44).clamp(150.0, 230.0);
+          return SizedBox(
+            height: 360,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              itemCount: products.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => SizedBox(
+                width: width,
+                child: _productCard(products[index]),
+              ),
             ),
           );
         }),
