@@ -64,7 +64,7 @@ class _SignInPageState extends State<SignInPage>{
  final _email=TextEditingController(),_password=TextEditingController();bool _busy=false;String? _error;
  @override void dispose(){_email.dispose();_password.dispose();super.dispose();}
  Future<void> _login()async{setState(()=>_busy=true);try{final identifier=_email.text.trim();final credentials=<String,dynamic>{if(identifier.contains('@'))'email':identifier else 'phone':identifier,'password':_password.text};final r=await ApiClient.instance.post('/login',data:credentials);if(r is Map&&r['token']!=null){await ApiClient.instance.saveToken(r['token'].toString());if(mounted)Navigator.pop(context,true);}else{setState(()=>_error='The server did not return a sign-in token.');}}catch(e){setState(()=>_error=ApiClient.instance.errorMessage(e));}finally{if(mounted)setState(()=>_busy=false);}}
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Sign in')),body:ListView(padding:const EdgeInsets.all(22),children:[const Icon(Icons.account_circle_outlined,color:_green,size:62),const SizedBox(height:16),const Text('Welcome back',textAlign:TextAlign.center,style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:22),TextField(controller:_email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email address or phone number',border:OutlineInputBorder())),const SizedBox(height:12),TextField(controller:_password,obscureText:true,decoration:const InputDecoration(labelText:'Password',border:OutlineInputBorder())),if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.red)),const SizedBox(height:14),FilledButton(onPressed:_busy?null:_login,child:_busy?const CircularProgressIndicator():const Text('Sign in')),TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const RegisterPage())),child:const Text('Create a new account'))]));
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Sign in')),body:ListView(padding:const EdgeInsets.all(22),children:[const Icon(Icons.account_circle_outlined,color:_green,size:62),const SizedBox(height:16),const Text('Welcome back',textAlign:TextAlign.center,style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:22),TextField(controller:_email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email address or phone number',border:OutlineInputBorder())),const SizedBox(height:12),TextField(controller:_password,obscureText:true,decoration:const InputDecoration(labelText:'Password',border:OutlineInputBorder())),if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.red)),const SizedBox(height:14),FilledButton(onPressed:_busy?null:_login,child:_busy?const CircularProgressIndicator():const Text('Sign in')),TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ForgotPasswordPage())),child:const Text('Forgot password?')),TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const RegisterPage())),child:const Text('Create a new account'))]));
 }
 class AccountPage extends StatelessWidget{const AccountPage({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My account')),body:ListView(padding:const EdgeInsets.all(16),children:[
  FutureBuilder<bool>(future:ApiClient.instance.isSignedIn,builder:(c,s)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person,color:_green)),title:Text(s.data==true?'Your account':'Sign in to your account'),subtitle:const Text('Manage your shopping and orders'),trailing:const Icon(Icons.chevron_right),onTap:()async{if(s.data!=true)await Navigator.push(c,MaterialPageRoute(builder:(_)=>const SignInPage()));}))),
@@ -462,4 +462,25 @@ class _PromotionsPageState extends State<PromotionsPage> {
       },
     ),
   );
+}
+
+class ForgotPasswordPage extends StatefulWidget {
+  const ForgotPasswordPage({super.key});
+  @override State<ForgotPasswordPage> createState()=>_ForgotPasswordPageState();
+}
+class _ForgotPasswordPageState extends State<ForgotPasswordPage>{
+  final _email=TextEditingController();bool _busy=false;String? _message;bool _success=false;
+  @override void dispose(){_email.dispose();super.dispose();}
+  Future<void> _send()async{
+    setState(()=>_busy=true);
+    try{final result=await ApiClient.instance.post('/forgot-password',data:{'email':_email.text.trim()});setState(()=>{_success=true,_message:result is Map?(result['message']?.toString()??'Reset instructions sent.'): 'Reset instructions sent.'});}
+    catch(e){setState(()=>_message=ApiClient.instance.errorMessage(e));}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Reset password')),body:ListView(padding:const EdgeInsets.all(22),children:[
+    const Text('Enter the email address linked to your Lando account. We will send a password reset link.',style:TextStyle(fontSize:15)),
+    const SizedBox(height:18),TextField(controller:_email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email address',border:OutlineInputBorder())),
+    if(_message!=null)Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Text(_message!,style:TextStyle(color:_success?_green:Colors.red))),
+    FilledButton(onPressed:_busy?null:_send,child:_busy?const CircularProgressIndicator():const Text('Send reset link')),
+  ]));
 }
