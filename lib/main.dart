@@ -11,12 +11,12 @@ class LandoApp extends StatelessWidget {
   const LandoApp({super.key, this.enableRemoteData = true});
   final bool enableRemoteData;
 
-  static const green = Color(0xFF168447);
+  static const green = Color(0xFF166534);
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Lando Hypermarket',
+      title: 'Lando',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
