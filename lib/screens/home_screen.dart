@@ -6,7 +6,8 @@ import '../models/product.dart';
 import 'customer_pages.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.loadRemoteData = true});
+  final bool loadRemoteData;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -22,8 +23,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _featured = _loadFeatured();
-    _categories = _loadCategories();
+    _featured = widget.loadRemoteData ? _loadFeatured() : Future.value(<Product>[]);
+    _categories = widget.loadRemoteData ? _loadCategories() : Future.value(<Map<String, dynamic>>[]);
   }
 
   @override
