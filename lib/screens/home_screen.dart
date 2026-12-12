@@ -319,22 +319,3 @@ class _HomeScreenState extends State<HomeScreen> {
     ])),
   );
 }
-
-class _SimplePage extends StatelessWidget {
-  const _SimplePage({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(
-    padding: const EdgeInsets.all(28),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 54, color: const Color(0xFF168447)),
-      const SizedBox(height: 14),
-      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 7),
-      Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
-    ]),
-  ));
-}
