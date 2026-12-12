@@ -81,3 +81,29 @@ class SupportPage extends StatelessWidget{const SupportPage({super.key});@overri
 class NotificationsPage extends StatefulWidget{const NotificationsPage({super.key});@override State<NotificationsPage> createState()=>_NotificationsPageState();}
 class _NotificationsPageState extends State<NotificationsPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/notifications');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Notifications')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view notifications',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.notifications_none,'You are all caught up','Order updates will appear here.');return ListView(children:rows.map<Widget>((e)=>ListTile(leading:const Icon(Icons.notifications,color:_green),title:Text(e['title']?.toString()??'Update'),subtitle:Text(e['message']?.toString()??''))).toList());}));}
 Widget _empty(IconData i,String t,String d)=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(i,size:52,color:_green),const SizedBox(height:12),Text(t,textAlign:TextAlign.center,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),const SizedBox(height:6),Text(d,textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54))])));
+
+class ProductDetailPage extends StatefulWidget {
+  const ProductDetailPage({super.key, required this.productId});
+  final int productId;
+  @override State<ProductDetailPage> createState()=>_ProductDetailPageState();
+}
+class _ProductDetailPageState extends State<ProductDetailPage>{
+  late Future<dynamic> _future;
+  bool _busy=false;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/products/${widget.productId}');}
+  Future<void> _action(String path,{Object? data})async{setState(()=>_busy=true);try{await ApiClient.instance.post(path,data:data);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Done')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}finally{if(mounted)setState(()=>_busy=false);}}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Product details')),body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
+    if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(s.hasError)return _empty(Icons.cloud_off,'Unable to load product',ApiClient.instance.errorMessage(s.error!));
+    final root=s.data;final p=root is Map?(root['product'] is Map?root['product']:root):{};final image=(p['image_url']??p['thumbnail_url']??p['image']??p['thumbnail'])?.toString();final name=(p['name']??'Product').toString();final price=(p['discounted_price']??p['price']??0).toString();
+    return ListView(padding:const EdgeInsets.all(18),children:[
+      AspectRatio(aspectRatio:1,child:Container(color:const Color(0xFFF0F3F0),child:image==null?const Icon(Icons.image_outlined,size:70,color:Colors.black26):Image.network(image.startsWith('http')?image:'https://api.hypermarket.co.ke/storage/${image.replaceFirst(RegExp(r'^/'), '')}',fit:BoxFit.contain,errorBuilder:(c,e,st)=>const Icon(Icons.image_not_supported_outlined,size:60)))),
+      const SizedBox(height:18),Text(name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text('KSh $price',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:_green)),
+      if(p['description']!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(p['description'].toString())),
+      const SizedBox(height:18),FilledButton.icon(onPressed:_busy?null:()=>_action('/cart/add',data:{'product_id':widget.productId,'quantity':1}),icon:const Icon(Icons.add_shopping_cart),label:const Text('Add to basket')),
+      OutlinedButton.icon(onPressed:_busy?null:()=>_action('/wishlist/${widget.productId}'),icon:const Icon(Icons.favorite_border),label:const Text('Save to wishlist')),
+      const SizedBox(height:18),const Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+      FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/${widget.productId}/reviews'),builder:(c,r){if(r.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(r.hasError)return const Text('Reviews are currently unavailable.');final rows=r.data is Map?(r.data['data'] as List? ?? []):(r.data is List?r.data:[]);if(rows.isEmpty)return const Text('No reviews yet.');return Column(children:rows.take(8).map<Widget>((e)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(e['title']?.toString()??e['user']?['name']?.toString()??'Customer'),subtitle:Text(e['comment']?.toString()??e['review']?.toString()??''))).toList());}),
+    ]);
+  }));
+}
