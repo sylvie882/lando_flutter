@@ -67,9 +67,41 @@ class AccountPage extends StatelessWidget{const AccountPage({super.key});@overri
  ]));
  Widget _link(BuildContext c,IconData i,String t,Widget p)=>Card(child:ListTile(leading:Icon(i,color:_green),title:Text(t),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>p))));
 }
-class OrdersPage extends StatefulWidget{const OrdersPage({super.key});@override State<OrdersPage> createState()=>_OrdersPageState();}
-class _OrdersPageState extends State<OrdersPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/orders',query:{'per_page':30});}
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My orders')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view orders',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.receipt_long,'No orders yet','Your purchases will appear here.');return ListView(children:rows.map<Widget>((e)=>Card(margin:const EdgeInsets.all(8),child:ListTile(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderDetailPage(orderId:int.tryParse(e['id'].toString())??0))),title:Text(e['order_number']?.toString()??'Order'),subtitle:Text('${e['status']??'pending'} • ${e['payment_status']??'pending'}'),trailing:Text('KSh ${e['total']??''}',style:const TextStyle(color:_green,fontWeight:FontWeight.w800)))).toList());}));}
+class OrdersPage extends StatefulWidget {
+  const OrdersPage({super.key});
+  @override State<OrdersPage> createState()=>_OrdersPageState();
+}
+class _OrdersPageState extends State<OrdersPage> {
+  late Future<dynamic> _future;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/orders',query:{'per_page':30});}
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('My orders')),
+    body:FutureBuilder<dynamic>(
+      future:_future,
+      builder:(context,snapshot){
+        if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+        if(snapshot.hasError)return _empty(Icons.lock_outline,'Sign in to view orders',ApiClient.instance.errorMessage(snapshot.error!));
+        final data=snapshot.data;
+        final rows=data is Map?(data['data'] as List? ?? []):(data is List?data:[]);
+        if(rows.isEmpty)return _empty(Icons.receipt_long,'No orders yet','Your purchases will appear here.');
+        return ListView.builder(
+          itemCount:rows.length,
+          itemBuilder:(context,index){
+            final order=rows[index] as Map;
+            return Card(
+              margin:const EdgeInsets.all(8),
+              child:ListTile(
+                onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderDetailPage(orderId:int.tryParse(order['id'].toString())??0))),
+                title:Text(order['order_number']?.toString()??'Order'),
+                subtitle:Text('${order['status']??'pending'} • ${order['payment_status']??'pending'}'),
+                trailing:Text('KSh ${order['total']??''}',style:const TextStyle(color:_green,fontWeight:FontWeight.w800)),
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
 }
 class WishlistPage extends StatefulWidget{const WishlistPage({super.key});@override State<WishlistPage> createState()=>_WishlistPageState();}
 class _WishlistPageState extends State<WishlistPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/wishlist');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view saved products',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? s.data['wishlist'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.favorite_border,'Nothing saved yet','Products you save will appear here.');return ListView(children:rows.map<Widget>((e)=>ListTile(title:Text((e is Map?(e['product']?['name']??e['name']):'Saved product').toString()))).toList());}));}
