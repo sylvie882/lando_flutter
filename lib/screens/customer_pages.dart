@@ -55,7 +55,7 @@ class _CheckoutPageState extends State<CheckoutPage>{
  if(_message!=null)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(_message!)),
  if(_checkoutId!=null && !_paid)OutlinedButton(onPressed:_busy?null:_check,child:const Text('Refresh payment status')),
  if(_paymentFailed)OutlinedButton(onPressed:_busy?null:_retryPayment,child:const Text('Try M-Pesa again')),
- if(_paid)FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderDetailPage(orderId:_orderId??0))),child:const Text('View order')),
+ if(_paid)FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>_signedIn?OrderDetailPage(orderId:_orderId??0):TrackOrderPage(initialIdentifier:_orderNumber??'',initialEmail:_email.text.trim()))),child:Text(_signedIn?'View order':'Track guest order')),
  FilledButton(onPressed:_busy||_checkoutId!=null||_orderId!=null?null:_place,child:_busy?const CircularProgressIndicator():const Text('Place order & pay')),
  if(_orderNumber!=null)Text('Order: $_orderNumber',textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:24)
  ]));
@@ -202,8 +202,46 @@ class _AddressesPageState extends State<AddressesPage>{
     }),
   );
 }
-class TrackOrderPage extends StatefulWidget{const TrackOrderPage({super.key});@override State<TrackOrderPage> createState()=>_TrackOrderPageState();}
-class _TrackOrderPageState extends State<TrackOrderPage>{final _id=TextEditingController();dynamic _result;String? _error;bool _busy=false;Future<void> _track()async{setState(()=>_busy=true);try{_result=await ApiClient.instance.post('/track-order',data:{'tracking_number':_id.text.trim()});_error=null;}catch(e){_error=ApiClient.instance.errorMessage(e);}finally{if(mounted)setState(()=>_busy=false);}}@override void dispose(){_id.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Track your order')),body:ListView(padding:const EdgeInsets.all(18),children:[const Text('Enter your tracking number for the latest delivery update.'),const SizedBox(height:12),TextField(controller:_id,decoration:const InputDecoration(labelText:'Tracking number',border:OutlineInputBorder())),const SizedBox(height:12),FilledButton(onPressed:_busy?null:_track,child:_busy?const CircularProgressIndicator():const Text('Track order')),if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.red)),if(_result!=null)Card(child:Padding(padding:const EdgeInsets.all(14),child:Text(_result.toString())))]));}
+class TrackOrderPage extends StatefulWidget {
+  const TrackOrderPage({super.key, this.initialIdentifier = '', this.initialEmail = ''});
+  final String initialIdentifier;
+  final String initialEmail;
+  @override State<TrackOrderPage> createState()=>_TrackOrderPageState();
+}
+class _TrackOrderPageState extends State<TrackOrderPage> {
+  final _id=TextEditingController();
+  final _email=TextEditingController();
+  dynamic _result;
+  String? _error;
+  bool _busy=false;
+  @override void initState(){super.initState();_id.text=widget.initialIdentifier;_email.text=widget.initialEmail;}
+  Future<void> _track()async{
+    if(_id.text.trim().isEmpty||_email.text.trim().isEmpty){setState(()=>_error='Enter your order or tracking number and checkout email.');return;}
+    setState(()=>_busy=true);
+    try{
+      final identifier=_id.text.trim();
+      final key=identifier.startsWith('ORD-')?'order_number':'tracking_number';
+      _result=await ApiClient.instance.post('/track-order',data:{key:identifier,'email':_email.text.trim()});
+      _error=null;
+    }catch(e){_error=ApiClient.instance.errorMessage(e);}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+  @override void dispose(){_id.dispose();_email.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Track your order')),
+    body:ListView(padding:const EdgeInsets.all(18),children:[
+      const Text('Enter the order or tracking number and the email used at checkout.'),
+      const SizedBox(height:12),
+      TextField(controller:_id,decoration:const InputDecoration(labelText:'Order or tracking number',border:OutlineInputBorder())),
+      const SizedBox(height:12),
+      TextField(controller:_email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Checkout email',border:OutlineInputBorder())),
+      const SizedBox(height:12),
+      FilledButton(onPressed:_busy?null:_track,child:_busy?const CircularProgressIndicator():const Text('Track order')),
+      if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.red)),
+      if(_result!=null)Card(child:Padding(padding:const EdgeInsets.all(14),child:Text(_result.toString()))),
+    ]),
+  );
+}
 class SupportPage extends StatefulWidget {
   const SupportPage({super.key});
   @override State<SupportPage> createState()=>_SupportPageState();
