@@ -64,7 +64,7 @@ class _SignInPageState extends State<SignInPage>{
 }
 class AccountPage extends StatelessWidget{const AccountPage({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My account')),body:ListView(padding:const EdgeInsets.all(16),children:[
  FutureBuilder<bool>(future:ApiClient.instance.isSignedIn,builder:(c,s)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person,color:_green)),title:Text(s.data==true?'Your account':'Sign in to your account'),subtitle:const Text('Manage your shopping and orders'),trailing:const Icon(Icons.chevron_right),onTap:()async{if(s.data!=true)await Navigator.push(c,MaterialPageRoute(builder:(_)=>const SignInPage()));}))),
- _link(context,Icons.receipt_long,'My orders',const OrdersPage()),_link(context,Icons.location_on_outlined,'Delivery addresses',const AddressesPage()),_link(context,Icons.favorite_border,'Wishlist',const WishlistPage()),_link(context,Icons.local_shipping_outlined,'Track an order',const TrackOrderPage()),_link(context,Icons.help_outline,'Customer support',const SupportPage()),_link(context,Icons.notifications_none,'Notifications',const NotificationsPage()),
+ _link(context,Icons.receipt_long,'My orders',const OrdersPage()),_link(context,Icons.location_on_outlined,'Delivery addresses',const AddressesPage()),_link(context,Icons.favorite_border,'Wishlist',const WishlistPage()),_link(context,Icons.local_shipping_outlined,'Track an order',const TrackOrderPage()),_link(context,Icons.help_outline,'Customer support',const SupportPage()),_link(context,Icons.autorenew,'Subscriptions',const SubscriptionsPage()),_link(context,Icons.notifications_none,'Notifications',const NotificationsPage()),
  OutlinedButton.icon(onPressed:()async{try{await ApiClient.instance.post('/logout');}catch(_){}await ApiClient.instance.clearToken();if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Signed out')));},icon:const Icon(Icons.logout),label:const Text('Sign out'))
  ]));
  Widget _link(BuildContext c,IconData i,String t,Widget p)=>Card(child:ListTile(leading:Icon(i,color:_green),title:Text(t),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>p))));
@@ -347,3 +347,33 @@ class _OrderDetailPageState extends State<OrderDetailPage>{
   }));
 }
 Widget _orderLine(String label,dynamic amount,{bool bold=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(label,style:TextStyle(fontWeight:bold?FontWeight.w900:FontWeight.normal)),Text('KSh ${amount??0}',style:TextStyle(fontWeight:bold?FontWeight.w900:FontWeight.normal,color:bold?_green:null))]));
+
+class SubscriptionsPage extends StatefulWidget{const SubscriptionsPage({super.key});@override State<SubscriptionsPage> createState()=>_SubscriptionsPageState();}
+class _SubscriptionsPageState extends State<SubscriptionsPage>{
+ late Future<dynamic> _future;
+ @override void initState(){super.initState();_future=ApiClient.instance.get('/subscriptions');}
+ void _refresh()=>setState(()=>_future=ApiClient.instance.get('/subscriptions'));
+ Future<void> _act(dynamic item,String action)async{try{await ApiClient.instance.post('/subscriptions/${item['id']}/$action');_refresh();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}}
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Subscriptions'),actions:[IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh))]),body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
+  if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+  if(s.hasError)return _empty(Icons.lock_outline,'Sign in to manage subscriptions',ApiClient.instance.errorMessage(s.error!));
+  final data=s.data;final rows=data is Map?(data['data'] as List? ?? []):(data is List?data:[]);
+  if(rows.isEmpty)return _empty(Icons.autorenew,'No subscriptions yet','Your recurring orders will appear here.');
+  return ListView.builder(itemCount:rows.length,itemBuilder:(context,index){final item=rows[index] as Map;final status=(item['status']??'active').toString();final id=item['id'];
+   return Card(margin:const EdgeInsets.all(10),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(item['name']?.toString()??'Recurring order',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
+    Text('Frequency: ${item['frequency']??'monthly'} • Status: $status'),
+    Text('Next delivery: ${item['next_delivery_date']??'Not scheduled'}'),
+    Wrap(spacing:6,children:[
+     if(status=='active')TextButton(onPressed:()=>_act(item,'pause'),child:const Text('Pause')),
+     if(status=='paused')TextButton(onPressed:()=>_act(item,'resume'),child:const Text('Resume')),
+     if(status=='active')TextButton(onPressed:()=>_act(item,'skip'),child:const Text('Skip next')),
+     if(status!='cancelled')TextButton(onPressed:()=>_act(item,'cancel'),style:TextButton.styleFrom(foregroundColor:Colors.red),child:const Text('Cancel')),
+     TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SubscriptionHistoryPage(subscriptionId:int.tryParse(id.toString())??0))),child:const Text('History')),
+    ]),
+   ])));
+  });
+ }));
+}
+class SubscriptionHistoryPage extends StatefulWidget{const SubscriptionHistoryPage({super.key,required this.subscriptionId});final int subscriptionId;@override State<SubscriptionHistoryPage> createState()=>_SubscriptionHistoryPageState();}
+class _SubscriptionHistoryPageState extends State<SubscriptionHistoryPage>{late Future<dynamic> _future;@override void initState(){super.initState();_future=ApiClient.instance.get('/subscriptions/${widget.subscriptionId}/history');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Subscription history')),body:FutureBuilder<dynamic>(future:_future,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.cloud_off,'Unable to load history',ApiClient.instance.errorMessage(s.error!));final data=s.data;final orders=data is Map&&data['orders'] is Map?(data['orders']['data'] as List? ?? []):[];if(orders.isEmpty)return _empty(Icons.history,'No delivery history','Completed subscription deliveries will appear here.');return ListView(children:orders.map<Widget>((o)=>ListTile(title:Text(o['order_number']?.toString()??'Order'),subtitle:Text(o['status']?.toString()??''))).toList());}));}}
