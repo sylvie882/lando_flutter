@@ -11,7 +11,7 @@ class LandoApp extends StatelessWidget {
   const LandoApp({super.key, this.enableRemoteData = true});
   final bool enableRemoteData;
 
-  static const green = Color(0xFF166534);
+  static const primary = Color(0xFF004E9A);
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +20,7 @@ class LandoApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: green, primary: green),
+        colorScheme: ColorScheme.fromSeed(seedColor: primary, primary: primary, secondary: const Color(0xFFD71920)),
         scaffoldBackgroundColor: const Color(0xFFF7F8F7),
         appBarTheme: const AppBarTheme(
           backgroundColor: Colors.white,
