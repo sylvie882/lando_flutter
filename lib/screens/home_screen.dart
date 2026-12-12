@@ -64,8 +64,8 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _homeContent(),
             _catalogContent(),
-            const BasketPage(),
-            const WishlistPage(),
+            BasketPage(loadRemoteData: widget.loadRemoteData),
+            WishlistPage(loadRemoteData: widget.loadRemoteData),
             const AccountPage(),
           ],
         ),
