@@ -199,7 +199,76 @@ class _AddressesPageState extends State<AddressesPage>{
 }
 class TrackOrderPage extends StatefulWidget{const TrackOrderPage({super.key});@override State<TrackOrderPage> createState()=>_TrackOrderPageState();}
 class _TrackOrderPageState extends State<TrackOrderPage>{final _id=TextEditingController();dynamic _result;String? _error;bool _busy=false;Future<void> _track()async{setState(()=>_busy=true);try{_result=await ApiClient.instance.post('/track-order',data:{'tracking_number':_id.text.trim()});_error=null;}catch(e){_error=ApiClient.instance.errorMessage(e);}finally{if(mounted)setState(()=>_busy=false);}}@override void dispose(){_id.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Track your order')),body:ListView(padding:const EdgeInsets.all(18),children:[const Text('Enter your tracking number for the latest delivery update.'),const SizedBox(height:12),TextField(controller:_id,decoration:const InputDecoration(labelText:'Tracking number',border:OutlineInputBorder())),const SizedBox(height:12),FilledButton(onPressed:_busy?null:_track,child:_busy?const CircularProgressIndicator():const Text('Track order')),if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.red)),if(_result!=null)Card(child:Padding(padding:const EdgeInsets.all(14),child:Text(_result.toString())))]));}
-class SupportPage extends StatelessWidget{const SupportPage({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Customer support')),body:const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('For order, delivery or payment assistance, contact Lando Hypermarket customer support.'))));}
+class SupportPage extends StatefulWidget {
+  const SupportPage({super.key});
+  @override State<SupportPage> createState()=>_SupportPageState();
+}
+class _SupportPageState extends State<SupportPage>{
+  late Future<dynamic> _future;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/support/tickets');}
+  void _refresh()=>setState(()=>_future=ApiClient.instance.get('/support/tickets'));
+  Future<void> _createTicket()async{
+    final subject=TextEditingController(),description=TextEditingController();
+    String category='other',priority='medium';
+    final result=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState)=>AlertDialog(
+      title:const Text('Create support ticket'),
+      content:SizedBox(width:420,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:subject,decoration:const InputDecoration(labelText:'Subject')),
+        TextField(controller:description,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Describe the issue')),
+        DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'Category'),items:const[DropdownMenuItem(value:'order',child:Text('Order')),DropdownMenuItem(value:'delivery',child:Text('Delivery')),DropdownMenuItem(value:'product',child:Text('Product')),DropdownMenuItem(value:'payment',child:Text('Payment')),DropdownMenuItem(value:'account',child:Text('Account')),DropdownMenuItem(value:'other',child:Text('Other'))],onChanged:(v)=>setDialogState(()=>category=v??'other')),
+        DropdownButtonFormField<String>(initialValue:priority,decoration:const InputDecoration(labelText:'Priority'),items:const[DropdownMenuItem(value:'low',child:Text('Low')),DropdownMenuItem(value:'medium',child:Text('Medium')),DropdownMenuItem(value:'high',child:Text('High')),DropdownMenuItem(value:'urgent',child:Text('Urgent'))],onChanged:(v)=>setDialogState(()=>priority=v??'medium')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,subject.text.trim().isNotEmpty&&description.text.trim().isNotEmpty),child:const Text('Submit'))],
+    )));
+    if(result==true){
+      try{await ApiClient.instance.post('/support/tickets',data:{'subject':subject.text.trim(),'description':description.text.trim(),'category':category,'priority':priority});_refresh();}
+      catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}
+    }
+    subject.dispose();description.dispose();
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Customer support'),actions:[IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh))]),
+    floatingActionButton:FloatingActionButton.extended(onPressed:_createTicket,backgroundColor:_green,foregroundColor:Colors.white,icon:const Icon(Icons.add),label:const Text('New ticket')),
+    body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
+      if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(s.hasError)return _empty(Icons.lock_outline,'Sign in to contact support',ApiClient.instance.errorMessage(s.error!));
+      final data=s.data;final rows=data is Map?(data['data'] as List? ?? []):(data is List?data:[]);
+      if(rows.isEmpty)return _empty(Icons.support_agent,'How can we help?','Create a support ticket and our team can follow up.');
+      return ListView.builder(itemCount:rows.length,itemBuilder:(context,index){
+        final ticket=rows[index] as Map;
+        return Card(margin:const EdgeInsets.fromLTRB(12,6,12,6),child:ListTile(
+          title:Text(ticket['subject']?.toString()??'Support request',style:const TextStyle(fontWeight:FontWeight.w800)),
+          subtitle:Text('${ticket['category']??'other'} • ${ticket['status']??'open'}'),
+          trailing:const Icon(Icons.chevron_right),
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>TicketDetailPage(ticketId:int.tryParse(ticket['id'].toString())??0))).then((_)=>_refresh()),
+        ));
+      });
+    }),
+  );
+}
+class TicketDetailPage extends StatefulWidget{
+  const TicketDetailPage({super.key,required this.ticketId});
+  final int ticketId;
+  @override State<TicketDetailPage> createState()=>_TicketDetailPageState();
+}
+class _TicketDetailPageState extends State<TicketDetailPage>{
+  late Future<dynamic> _future;
+  final _message=TextEditingController();
+  bool _busy=false;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/support/tickets/${widget.ticketId}');}
+  @override void dispose(){_message.dispose();super.dispose();}
+  Future<void> _send()async{if(_message.text.trim().isEmpty)return;setState(()=>_busy=true);try{await ApiClient.instance.post('/support/tickets/${widget.ticketId}/messages',data:{'message':_message.text.trim()});_message.clear();setState(()=>_future=ApiClient.instance.get('/support/tickets/${widget.ticketId}'));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}finally{if(mounted)setState(()=>_busy=false);}}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Support conversation')),body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
+    if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(s.hasError)return _empty(Icons.cloud_off,'Unable to load ticket',ApiClient.instance.errorMessage(s.error!));
+    final ticket=s.data is Map?s.data as Map:{};final messages=ticket['messages'] is List?ticket['messages'] as List:[];
+    return Column(children:[
+      Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(ticket['subject']?.toString()??'Support request',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Status: ${ticket['status']??'open'}')])),
+      Expanded(child:ListView(padding:const EdgeInsets.all(14),children:[Text(ticket['description']?.toString()??''),const Divider(),...messages.map<Widget>((m)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Text(m['message']?.toString()??''))))])),
+      SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:_message,decoration:const InputDecoration(hintText:'Write a reply',border:OutlineInputBorder()))),IconButton(onPressed:_busy?null:_send,icon:const Icon(Icons.send,color:_green))]))),
+    ]);
+  }));
+}
 class NotificationsPage extends StatefulWidget{const NotificationsPage({super.key});@override State<NotificationsPage> createState()=>_NotificationsPageState();}
 class _NotificationsPageState extends State<NotificationsPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/notifications');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Notifications')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view notifications',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.notifications_none,'You are all caught up','Order updates will appear here.');return ListView(children:rows.map<Widget>((e)=>ListTile(leading:const Icon(Icons.notifications,color:_green),title:Text(e['title']?.toString()??'Update'),subtitle:Text(e['message']?.toString()??''))).toList());}));}
 Widget _empty(IconData i,String t,String d)=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(i,size:52,color:_green),const SizedBox(height:12),Text(t,textAlign:TextAlign.center,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),const SizedBox(height:6),Text(d,textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54))])));
