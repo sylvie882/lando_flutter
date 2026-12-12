@@ -18,3 +18,6 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # Build the Android release variant in CI. The private upload key stays
+      # on the owner's machine and is intentionally not stored in GitHub.
+      - run: flutter build apk --release
