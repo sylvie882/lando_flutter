@@ -150,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _hero() => Container(
-    height: 168,
+    height: 184,
     margin: const EdgeInsets.symmetric(horizontal: 18),
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
@@ -193,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           scrollDirection: Axis.horizontal,
           itemCount: categories.length > 12 ? 12 : categories.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
           itemBuilder: (context, index) {
             final name = (categories[index]['name'] ?? 'Shop').toString();
             return InkWell(
@@ -245,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
         aspectRatio: 1.12,
         child: product.imageUrl == null
           ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.image_outlined, size: 42, color: Colors.black26))
-          : CachedNetworkImage(imageUrl: product.imageUrl!, fit: BoxFit.contain, placeholder: (_, __) => Container(color: const Color(0xFFF0F3F0)), errorWidget: (_, __, ___) => const Icon(Icons.image_not_supported_outlined, color: Colors.black26)),
+          : CachedNetworkImage(imageUrl: product.imageUrl!, fit: BoxFit.contain, placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)), errorWidget: (_, _, _) => const Icon(Icons.image_not_supported_outlined, color: Colors.black26)),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(11, 9, 11, 12),
