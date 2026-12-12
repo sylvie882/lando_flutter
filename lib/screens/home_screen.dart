@@ -104,20 +104,52 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
   }
 
+  List<dynamic> _extractRows(dynamic payload, List<String> keys) {
+    var value = payload;
+    for (var depth = 0; depth < 4; depth++) {
+      if (value is List) return value;
+      if (value is! Map) return const [];
+      dynamic next;
+      for (final key in keys) {
+        if (value[key] != null) { next = value[key]; break; }
+      }
+      if (next == null) return const [];
+      value = next;
+    }
+    return value is List ? value : const [];
+  }
+
+  String? _firstImage(Map<String, dynamic> item, List<String> keys) {
+    for (final key in keys) {
+      final value = item[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+      if (value is Map) {
+        final nested = value['url'] ?? value['image_url'] ?? value['path'];
+        if (nested is String && nested.trim().isNotEmpty) return nested.trim();
+      }
+    }
+    return null;
+  }
+
   Future<List<Map<String, dynamic>>> _loadCategories() async {
     final data = await ApiClient.instance.get('/categories/tree');
-    final rows = data is List ? data : (data is Map ? (data['data'] ?? data['categories']) : null);
-    if (rows is! List) return [];
-    return rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final rows = _extractRows(data, ['data', 'categories', 'items']);
+    return rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
+        .where((e) => e['is_active'] != false && e['is_active'] != 0)
+        .toList()
+      ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
+          .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
   }
 
   Future<List<Map<String, dynamic>>> _loadBanners() async {
     final data = await ApiClient.instance.get('/banners/homepage');
-    final rows = data is Map ? data['data'] : data;
-    if (rows is! List) return [];
-    return rows.whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .where((e) => e['is_active'] != false)
+    final rows = _extractRows(data, ['data', 'banners', 'items']);
+    return rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
+        .where((e) => e['is_active'] == true || e['is_active'] == 1 ||
+            e['is_active']?.toString().toLowerCase() == 'true' ||
+            e['is_active'] == null)
+        .where((e) => _firstImage(e, ['mobile_image_url', 'image_url', 'image',
+            'mobile_image', 'banner_image', 'image_path']) != null)
         .toList()
       ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
           .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
@@ -298,9 +330,10 @@ class _HomeScreenState extends State<HomeScreen> {
             onPageChanged: (index) => setState(() => _bannerIndex = index),
             itemBuilder: (context, index) {
               final banner = banners[index];
-              final image = ApiClient.instance.imageUrl(
-                banner['mobile_image_url'] ?? banner['image_url'] ?? banner['image'],
-              );
+              final image = ApiClient.instance.imageUrl(_firstImage(banner, [
+                'mobile_image_url', 'image_url', 'image', 'mobile_image',
+                'banner_image', 'image_path',
+              ]));
               if (image == null) return const SizedBox.shrink();
               return GestureDetector(
                 onTap: () => setState(() => _tab = 1),
@@ -367,7 +400,10 @@ class _HomeScreenState extends State<HomeScreen> {
           itemBuilder: (context, index) {
             final category = categories[index];
             final name = (category['name'] ?? 'Shop').toString();
-            final image = ApiClient.instance.imageUrl(category['image_url'] ?? category['image']);
+            final image = ApiClient.instance.imageUrl(_firstImage(category, [
+              'image_url', 'image', 'thumbnail_url', 'thumbnail', 'icon_url',
+              'image_path', 'photo_url',
+            ]));
             return InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: () => setState(() { _selectedCategoryId = int.tryParse(category['id']?.toString() ?? ''); _tab = 1; }),
