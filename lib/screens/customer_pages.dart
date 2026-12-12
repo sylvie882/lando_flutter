@@ -28,7 +28,8 @@ class _CheckoutPageState extends State<CheckoutPage>{
  final _name=TextEditingController(),_email=TextEditingController(),_phone=TextEditingController(),_address=TextEditingController(),_city=TextEditingController(text:'Nairobi'),_postal=TextEditingController(text:'00100'),_mpesa=TextEditingController(),_notes=TextEditingController();
  String _shipping='standard'; bool _busy=false; bool _signedIn=false; bool _sessionReady=false; List<dynamic> _addresses=[]; int? _selectedAddressId; String? _message,_checkoutId,_orderNumber;
  @override void initState(){super.initState();_prepareSession();}
- Future<void> _prepareSession() async { _signedIn=await ApiClient.instance.isSignedIn; if(_signedIn){try{final data=await ApiClient.instance.get('/addresses');if(data is List){_addresses=data;if(_addresses.isNotEmpty){_selectedAddressId=int.tryParse(_addresses.first['id'].toString());}}}catch(_){}} if(mounted)setState(()=>_sessionReady=true);}\n @override void dispose(){for(final c in [_name,_email,_phone,_address,_city,_postal,_mpesa,_notes]){c.dispose();}super.dispose();}
+ Future<void> _prepareSession() async { _signedIn=await ApiClient.instance.isSignedIn; if(_signedIn){try{final data=await ApiClient.instance.get('/addresses');if(data is List){_addresses=data;if(_addresses.isNotEmpty){_selectedAddressId=int.tryParse(_addresses.first['id'].toString());}}}catch(_){}} if(mounted)setState(()=>_sessionReady=true);}
+ @override void dispose(){for(final c in [_name,_email,_phone,_address,_city,_postal,_mpesa,_notes]){c.dispose();}super.dispose();}
  Future<void> _place() async{
   if(_mpesa.text.trim().isEmpty || (!_signedIn && [_name,_email,_phone,_address,_city,_postal].any((c)=>c.text.trim().isEmpty)) || (_signedIn && _selectedAddressId==null)){setState(()=>_message='Complete the required delivery and payment details.');return;}
   setState(()=>_busy=true);try{
