@@ -256,6 +256,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF168447))),
           if (product.discountedPrice != null) Text('KSh ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10, decoration: TextDecoration.lineThrough, color: Colors.black45)),
           const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: TextButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailPage(productId: product.id))),
+            child: const Text('View details'),
+          )),
           SizedBox(width: double.infinity, child: OutlinedButton.icon(
             onPressed: !product.inStock ? null : () async {
               try {
