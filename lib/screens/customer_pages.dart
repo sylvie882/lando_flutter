@@ -69,7 +69,7 @@ class AccountPage extends StatelessWidget{const AccountPage({super.key});@overri
 }
 class OrdersPage extends StatefulWidget{const OrdersPage({super.key});@override State<OrdersPage> createState()=>_OrdersPageState();}
 class _OrdersPageState extends State<OrdersPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/orders',query:{'per_page':30});}
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My orders')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view orders',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.receipt_long,'No orders yet','Your purchases will appear here.');return ListView(children:rows.map<Widget>((e)=>Card(margin:const EdgeInsets.all(8),child:ListTile(title:Text(e['order_number']?.toString()??'Order'),subtitle:Text('${e['status']??'pending'} • ${e['payment_status']??'pending'}'),trailing:Text('KSh ${e['total']??''}',style:const TextStyle(color:_green,fontWeight:FontWeight.w800)))).toList());}));}
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My orders')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view orders',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.receipt_long,'No orders yet','Your purchases will appear here.');return ListView(children:rows.map<Widget>((e)=>Card(margin:const EdgeInsets.all(8),child:ListTile(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrderDetailPage(orderId:int.tryParse(e['id'].toString())??0))),title:Text(e['order_number']?.toString()??'Order'),subtitle:Text('${e['status']??'pending'} • ${e['payment_status']??'pending'}'),trailing:Text('KSh ${e['total']??''}',style:const TextStyle(color:_green,fontWeight:FontWeight.w800)))).toList());}));}
 }
 class WishlistPage extends StatefulWidget{const WishlistPage({super.key});@override State<WishlistPage> createState()=>_WishlistPageState();}
 class _WishlistPageState extends State<WishlistPage>{late Future<dynamic> _f;@override void initState(){super.initState();_f=ApiClient.instance.get('/wishlist');}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:FutureBuilder<dynamic>(future:_f,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return _empty(Icons.lock_outline,'Sign in to view saved products',ApiClient.instance.errorMessage(s.error!));final rows=s.data is Map?(s.data['data'] as List? ?? s.data['wishlist'] as List? ?? []):(s.data is List?s.data:[]);if(rows.isEmpty)return _empty(Icons.favorite_border,'Nothing saved yet','Products you save will appear here.');return ListView(children:rows.map<Widget>((e)=>ListTile(title:Text((e is Map?(e['product']?['name']??e['name']):'Saved product').toString()))).toList());}));}
@@ -176,3 +176,36 @@ class _RegisterPageState extends State<RegisterPage>{
  Widget _field(String label,TextEditingController c,{bool secret=false,TextInputType? type})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:c,obscureText:secret,keyboardType:type,decoration:InputDecoration(labelText:label,border:const OutlineInputBorder())));
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Create account')),body:ListView(padding:const EdgeInsets.all(22),children:[const Text('Join Lando Hypermarket',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:18),_field('Full name',_name),_field('Email address',_email,type:TextInputType.emailAddress),_field('Phone number',_phone,type:TextInputType.phone),_field('Password (8+ characters, upper/lowercase, number & symbol)',_password,secret:true),_field('Confirm password',_confirm,secret:true),if(_error!=null)Padding(padding:const EdgeInsets.only(bottom:10),child:Text(_error!,style:const TextStyle(color:Colors.red))),FilledButton(onPressed:_busy?null:_register,child:_busy?const CircularProgressIndicator():const Text('Create account'))]));
 }
+
+class OrderDetailPage extends StatefulWidget {
+  const OrderDetailPage({super.key,required this.orderId});
+  final int orderId;
+  @override State<OrderDetailPage> createState()=>_OrderDetailPageState();
+}
+class _OrderDetailPageState extends State<OrderDetailPage>{
+  late Future<dynamic> _future;
+  bool _busy=false;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/orders/${widget.orderId}');}
+  Future<void> _cancel()async{
+    setState(()=>_busy=true);
+    try{await ApiClient.instance.post('/orders/${widget.orderId}/cancel');setState(()=>_future=ApiClient.instance.get('/orders/${widget.orderId}'));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order cancellation requested')));}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Order details')),body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
+    if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(s.hasError)return _empty(Icons.cloud_off,'Unable to load order',ApiClient.instance.errorMessage(s.error!));
+    final root=s.data;final order=root is Map?(root['order'] is Map?root['order']:root):{};final items=order['items'] is List?order['items'] as List:[];
+    final canCancel=['pending','confirmed'].contains(order['status']);
+    return ListView(padding:const EdgeInsets.all(16),children:[
+      Text(order['order_number']?.toString()??'Order',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),
+      const SizedBox(height:8),Text('Order status: ${order['status']??'pending'}'),Text('Payment: ${order['payment_status']??'pending'}'),
+      const SizedBox(height:12),Text('Tracking: ${order['tracking_number']??root['tracking_info']??'Not available'}'),
+      const Divider(height:28),const Text('Items',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+      ...items.map<Widget>((item){final p=item['product'] is Map?item['product'] as Map:{};return ListTile(contentPadding:EdgeInsets.zero,title:Text(p['name']?.toString()??'Product'),subtitle:Text('Quantity: ${item['quantity']??1}'),trailing:Text('KSh ${item['total']??item['price']??''}'));}),
+      const Divider(height:28),_orderLine('Subtotal',order['subtotal']),_orderLine('Delivery',order['shipping_fee']),_orderLine('Discount',order['discount']),_orderLine('Total',order['total'],bold:true),
+      if(canCancel)Padding(padding:const EdgeInsets.only(top:18),child:OutlinedButton(onPressed:_busy?null:_cancel,style:OutlinedButton.styleFrom(foregroundColor:Colors.red),child:_busy?const CircularProgressIndicator():const Text('Cancel order'))),
+    ]);
+  }));
+}
+Widget _orderLine(String label,dynamic amount,{bool bold=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(label,style:TextStyle(fontWeight:bold?FontWeight.w900:FontWeight.normal)),Text('KSh ${amount??0}',style:TextStyle(fontWeight:bold?FontWeight.w900:FontWeight.normal,color:bold?_green:null))]));
