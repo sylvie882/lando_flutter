@@ -29,20 +29,42 @@ class Product {
       return double.tryParse(value.toString());
     }
 
-    final image = ApiClient.instance.imageUrl(
-      json['thumbnail_url'] ??
-          json['image_url'] ??
-          json['main_image'] ??
-          json['thumbnail'] ??
-          json['image'],
-    );
+    String? imagePath(dynamic value) {
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+      if (value is Map) {
+        for (final key in ['url', 'image_url', 'path', 'original_url', 'thumbnail_url']) {
+          final nested = value[key];
+          if (nested is String && nested.trim().isNotEmpty) return nested.trim();
+        }
+      }
+      return null;
+    }
+
+    final candidates = [
+      json['main_image'],
+      json['image_url'],
+      json['thumbnail_url'],
+      json['thumbnail'],
+      json['image'],
+      json['image_path'],
+      json['photo_url'],
+      json['product_image'],
+      if (json['images'] is List) ...(json['images'] as List),
+      if (json['product_images'] is List) ...(json['product_images'] as List),
+    ];
+    String? rawImage;
+    for (final candidate in candidates) {
+      rawImage = imagePath(candidate);
+      if (rawImage != null) break;
+    }
+    final image = ApiClient.instance.imageUrl(rawImage);
 
     final category = json['category'];
     return Product(
       id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
       name: (json['name'] ?? 'Product').toString(),
       price: number(json['price']) ?? 0,
-      discountedPrice: number(json['discounted_price']),
+      discountedPrice: number(json['final_price'] ?? json['discounted_price']),
       imageUrl: image,
       categoryName: category is Map ? category['name']?.toString() : null,
       rating: number(json['rating']),
