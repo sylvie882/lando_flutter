@@ -220,7 +220,6 @@ class _HomeScreenState extends State<HomeScreen> {
           SliverToBoxAdapter(child: _header()),
           SliverToBoxAdapter(child: _searchBar()),
           SliverToBoxAdapter(child: _hero()),
-          SliverToBoxAdapter(child: _storeBenefits()),
           SliverToBoxAdapter(child: _sectionTitle('Shop by department', 'All categories', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _categoryRail()),
           SliverToBoxAdapter(child: _topDealsSection()),
@@ -241,12 +240,12 @@ class _HomeScreenState extends State<HomeScreen> {
     child: Row(children: [
       Container(
         width: 42, height: 42,
-        decoration: BoxDecoration(color: const Color(0xFF168447), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: const Color(0xFF166534), borderRadius: BorderRadius.circular(12)),
         child: const Icon(Icons.shopping_basket_rounded, color: Colors.white, size: 25),
       ),
       const SizedBox(width: 10),
       const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('LANDO', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.1, color: Color(0xFF168447))),
+        Text('LANDO', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.1, color: Color(0xFF166534))),
         Text('HYPERMARKET', style: TextStyle(fontSize: 9, letterSpacing: 2.2, fontWeight: FontWeight.w700, color: Color(0xFF65736A))),
       ])),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -280,23 +279,6 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
 
-  Widget _storeBenefits() => Container(
-    margin: const EdgeInsets.symmetric(vertical: 10),
-    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-    color: const Color(0xFFF7F9F7),
-    child: const Column(children: [
-      Row(children: [
-        Expanded(child: _BenefitItem(text: 'Fresh picks every day')),
-        Expanded(child: _BenefitItem(text: 'Secure checkout')),
-      ]),
-      SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: _BenefitItem(text: 'Pay with M-Pesa')),
-        Expanded(child: _BenefitItem(text: 'Convenient local delivery')),
-      ]),
-    ]),
-  );
-
   Widget _hero() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _banners,
     builder: (context, snapshot) {
@@ -308,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             gradient: const LinearGradient(
-              colors: [Color(0xFF126B39), Color(0xFF269B58)],
+              colors: [Color(0xFF14532D), Color(0xFF166534)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -366,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 6,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
-                  color: index == _bannerIndex ? const Color(0xFF168447) : const Color(0xFFD5DED8),
+                  color: index == _bannerIndex ? const Color(0xFF166534) : const Color(0xFFD5DED8),
                   borderRadius: BorderRadius.circular(8),
                 ),
               )),
@@ -380,7 +362,7 @@ class _HomeScreenState extends State<HomeScreen> {
     padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
     child: Row(children: [
       Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1C2921)))),
-      TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: Color(0xFF168447), fontWeight: FontWeight.w700))),
+      TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700))),
     ]),
   );
 
@@ -417,7 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: 112,
                       height: 112,
                       child: image == null
-                        ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF168447), size: 32))
+                        ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF166534), size: 32))
                         : CachedNetworkImage(
                             imageUrl: image,
                             fit: BoxFit.contain,
@@ -525,7 +507,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w600)),
           const SizedBox(height: 7),
-          Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF168447))),
+          Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF166534))),
           if (product.discountedPrice != null) Text('KSh ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10, decoration: TextDecoration.lineThrough, color: Colors.black45)),
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: TextButton(
@@ -630,17 +612,4 @@ class _HomeScreenState extends State<HomeScreen> {
       TextButton(onPressed: _refresh, child: const Text('Try again')),
     ])),
   );
-}
-
- 
-class _BenefitItem extends StatelessWidget {
-  const _BenefitItem({required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-    const Icon(Icons.check_circle, color: Color(0xFF166534), size: 15),
-    const SizedBox(width: 7),
-    Expanded(child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF344054)))),
-  ]);
 }
