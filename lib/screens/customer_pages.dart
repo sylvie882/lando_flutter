@@ -127,16 +127,51 @@ class _AddressesPageState extends State<AddressesPage>{
       'postal_code':TextEditingController(text:'00100'),
     };
     final formKey=GlobalKey<FormState>();
-    final saved=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
-      title:const Text('Add delivery address'),
-      content:SizedBox(width:420,child:Form(key:formKey,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:fields.entries.map((entry)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(controller:entry.value,decoration:InputDecoration(labelText:entry.key.replaceAll('_',' ')),validator:(v)=>['label','contact_name','contact_phone','address_line_1','city','state','country','postal_code'].contains(entry.key)&&(v==null||v.trim().isEmpty)?'Required':null))).toList()))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,formKey.currentState!.validate()),child:const Text('Save address'))],
-    ));
+    final saved=await showDialog<bool>(
+      context:context,
+      builder:(dialogContext)=>AlertDialog(
+        title:const Text('Add delivery address'),
+        content:SizedBox(
+          width:420,
+          child:Form(
+            key:formKey,
+            child:SingleChildScrollView(
+              child:Column(
+                mainAxisSize:MainAxisSize.min,
+                children:fields.entries.map((entry){
+                  final requiredField=!['address_line_2'].contains(entry.key);
+                  return Padding(
+                    padding:const EdgeInsets.only(bottom:9),
+                    child:TextFormField(
+                      controller:entry.value,
+                      decoration:InputDecoration(labelText:entry.key.replaceAll('_',' ')),
+                      validator:(value)=>requiredField&&(value==null||value.trim().isEmpty)?'Required':null,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,formKey.currentState!.validate()),child:const Text('Save address')),
+        ],
+      ),
+    );
     if(saved==true){
-      try{await ApiClient.instance.post('/addresses',data:{for(final entry in fields.entries)entry.key:entry.value.text.trim(),'is_default':false});_refresh();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Address saved')));}
-      catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}
+      try{
+        final payload=<String,dynamic>{};
+        for(final entry in fields.entries){payload[entry.key]=entry.value.text.trim();}
+        payload['is_default']=false;
+        await ApiClient.instance.post('/addresses',data:payload);
+        _refresh();
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Address saved')));
+      }catch(e){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));
+      }
     }
-    for(final c in fields.values){c.dispose();}
+    for(final controller in fields.values){controller.dispose();}
   }
   Future<void> _setDefault(dynamic address) async {try{await ApiClient.instance.post('/addresses/${address['id']}/default');_refresh();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}}
   @override Widget build(BuildContext context)=>Scaffold(
