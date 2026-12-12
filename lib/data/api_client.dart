@@ -28,6 +28,26 @@ class ApiClient {
   Future<void> saveToken(String token) => _storage.write(key: 'auth_token', value: token);
   Future<void> clearToken() => _storage.delete(key: 'auth_token');
   Future<bool> get isSignedIn async => (await _storage.read(key: 'auth_token'))?.isNotEmpty == true;
+
+  /// Convert Laravel storage paths and already-resolved image URLs into
+  /// absolute API-hosted URLs. Storage::url commonly returns /storage/...
+  /// while raw model fields commonly return categories/... or products/....
+  String? imageUrl(dynamic value) {
+    final raw = value?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+
+    final uri = Uri.tryParse(raw);
+    if (uri != null && uri.hasScheme && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return raw;
+    }
+
+    const origin = 'https://api.hypermarket.co.ke';
+    var path = raw.replaceAll('\\\\', '/').replaceFirst(RegExp(r'^/+'), '');
+    if (path.startsWith('storage/')) {
+      return '$origin/$path';
+    }
+    return '$origin/storage/$path';
+  }
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => (await dio.get(path, queryParameters: query)).data;
   Future<dynamic> post(String path, {Object? data}) async => (await dio.post(path, data: data)).data;
   Future<dynamic> put(String path, {Object? data}) async => (await dio.put(path, data: data)).data;
