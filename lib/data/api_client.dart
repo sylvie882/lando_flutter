@@ -37,11 +37,16 @@ class ApiClient {
     if (raw.isEmpty) return null;
 
     final uri = Uri.tryParse(raw);
+    const origin = 'https://api.hypermarket.co.ke';
     if (uri != null && uri.hasScheme && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      // Some Laravel accessors still emit the storefront hostname for files
+      // that are actually served by the API storage symlink.
+      if (uri.host == 'hypermarket.co.ke' || uri.host == 'www.hypermarket.co.ke') {
+        return uri.replace(scheme: 'https', host: 'api.hypermarket.co.ke').toString();
+      }
       return raw;
     }
 
-    const origin = 'https://api.hypermarket.co.ke';
     var path = raw.replaceAll('\\\\', '/').replaceFirst(RegExp(r'^/+'), '');
     if (path.startsWith('storage/')) {
       return '$origin/$path';
