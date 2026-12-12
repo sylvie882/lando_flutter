@@ -64,7 +64,7 @@ class AccountPage extends StatelessWidget{const AccountPage({super.key});@overri
  FutureBuilder<bool>(future:ApiClient.instance.isSignedIn,builder:(c,s)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person,color:_green)),title:Text(s.data==true?'Your account':'Sign in to your account'),subtitle:const Text('Manage your shopping and orders'),trailing:const Icon(Icons.chevron_right),onTap:()async{if(s.data!=true)await Navigator.push(c,MaterialPageRoute(builder:(_)=>const SignInPage()));}))),
  _link(context,Icons.receipt_long,'My orders',const OrdersPage()),_link(context,Icons.location_on_outlined,'Delivery addresses',const AddressesPage()),_link(context,Icons.favorite_border,'Wishlist',const WishlistPage()),_link(context,Icons.local_shipping_outlined,'Track an order',const TrackOrderPage()),_link(context,Icons.help_outline,'Customer support',const SupportPage()),_link(context,Icons.notifications_none,'Notifications',const NotificationsPage()),
  OutlinedButton.icon(onPressed:()async{try{await ApiClient.instance.post('/logout');}catch(_){}await ApiClient.instance.clearToken();if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Signed out')));},icon:const Icon(Icons.logout),label:const Text('Sign out'))
- ]));}
+ ]));
  Widget _link(BuildContext c,IconData i,String t,Widget p)=>Card(child:ListTile(leading:Icon(i,color:_green),title:Text(t),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>p))));
 }
 class OrdersPage extends StatefulWidget{const OrdersPage({super.key});@override State<OrdersPage> createState()=>_OrdersPageState();}
