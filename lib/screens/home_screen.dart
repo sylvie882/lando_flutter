@@ -158,9 +158,9 @@ class _HomeScreenState extends State<HomeScreen> {
           SliverToBoxAdapter(child: _header()),
           SliverToBoxAdapter(child: _searchBar()),
           SliverToBoxAdapter(child: _hero()),
-          SliverToBoxAdapter(child: _welcomeOffer()),
           SliverToBoxAdapter(child: _deliveryStrip()),
-          SliverToBoxAdapter(child: _sectionTitle('Shop by category', 'See all', () => setState(() => _tab = 1))),
+          SliverToBoxAdapter(child: _welcomeOffer()),
+          SliverToBoxAdapter(child: _sectionTitle('Shop by department', 'All categories', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _categoryRail()),
           SliverToBoxAdapter(child: _topDealsSection()),
           SliverToBoxAdapter(child: _sectionTitle('Featured for you', 'View all', () => setState(() => _tab = 1))),
@@ -226,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final banners = snapshot.data ?? [];
       if (banners.isEmpty) {
         return Container(
-          height: 210,
+          height: 240,
           margin: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
@@ -246,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return Column(children: [
         SizedBox(
-          height: 210,
+          height: 240,
           child: PageView.builder(
             controller: _bannerController,
             itemCount: banners.length,
@@ -324,7 +324,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _categoryRail() => SizedBox(
-    height: 154,
+    height: 174,
     child: FutureBuilder<List<Map<String, dynamic>>>(
       future: _categories,
       builder: (context, snapshot) {
@@ -344,15 +344,14 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: BorderRadius.circular(14),
               onTap: () => setState(() { _selectedCategoryId = int.tryParse(category['id']?.toString() ?? ''); _tab = 1; }),
               child: Container(
-                width: 116,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                width: 112,
+                decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE5E7EB)), borderRadius: BorderRadius.circular(8)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(7),
                     child: SizedBox(
-                      width: 100,
-                      height: 94,
+                      width: 112,
+                      height: 112,
                       child: image == null
                         ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF168447), size: 32))
                         : CachedNetworkImage(
@@ -363,8 +362,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 5),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Text(name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
                 ]),
               ),
             );
