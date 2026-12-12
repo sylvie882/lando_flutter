@@ -1,4 +1,5 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../data/api_client.dart';
@@ -18,18 +19,26 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _selectedCategoryId;
   late Future<List<Product>> _featured;
   late Future<List<Map<String, dynamic>>> _categories;
+  late Future<List<Map<String, dynamic>>> _banners;
   final _search = TextEditingController();
+  final PageController _bannerController = PageController();
+  Timer? _bannerTimer;
+  int _bannerIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _featured = widget.loadRemoteData ? _loadFeatured() : Future.value(<Product>[]);
     _categories = widget.loadRemoteData ? _loadCategories() : Future.value(<Map<String, dynamic>>[]);
+    _banners = widget.loadRemoteData ? _loadBanners() : Future.value(<Map<String, dynamic>>[]);
+    _startBannerRotation();
   }
 
   @override
   void dispose() {
     _search.dispose();
+    _bannerTimer?.cancel();
+    _bannerController.dispose();
     super.dispose();
   }
 
@@ -47,12 +56,38 @@ class _HomeScreenState extends State<HomeScreen> {
     return rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
+  Future<List<Map<String, dynamic>>> _loadBanners() async {
+    final data = await ApiClient.instance.get('/banners/homepage');
+    final rows = data is Map ? data['data'] : data;
+    if (rows is! List) return [];
+    return rows.whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((e) => e['is_active'] != false)
+        .toList()
+      ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
+          .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
+  }
+
+  void _startBannerRotation() {
+    _bannerTimer = Timer.periodic(const Duration(seconds: 6), (_) async {
+      final banners = await _banners;
+      if (!mounted || banners.length < 2 || !_bannerController.hasClients) return;
+      final next = (_bannerIndex + 1) % banners.length;
+      _bannerController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
   Future<void> _refresh() async {
     setState(() {
       _featured = _loadFeatured();
       _categories = _loadCategories();
+      _banners = _loadBanners();
     });
-    await Future.wait([_featured, _categories]);
+    await Future.wait([_featured, _categories, _banners]);
   }
 
   @override
@@ -94,8 +129,9 @@ class _HomeScreenState extends State<HomeScreen> {
         slivers: [
           SliverToBoxAdapter(child: _header()),
           SliverToBoxAdapter(child: _searchBar()),
-          SliverToBoxAdapter(child: _deliveryStrip()),
           SliverToBoxAdapter(child: _hero()),
+          SliverToBoxAdapter(child: _welcomeOffer()),
+          SliverToBoxAdapter(child: _deliveryStrip()),
           SliverToBoxAdapter(child: _sectionTitle('Shop by category', 'See all', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _categoryRail()),
           SliverToBoxAdapter(child: _sectionTitle('Featured for you', 'View all', () => setState(() => _tab = 1))),
@@ -153,27 +189,98 @@ class _HomeScreenState extends State<HomeScreen> {
     ]),
   );
 
-  Widget _hero() => Container(
-    height: 184,
-    margin: const EdgeInsets.symmetric(horizontal: 18),
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18),
-      gradient: const LinearGradient(colors: [Color(0xFF126B39), Color(0xFF269B58)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-    ),
-    child: Row(children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Text('EVERYDAY VALUE', style: TextStyle(color: Color(0xFFC8F0D4), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-        const SizedBox(height: 8),
-        const Text('Good choices.\nGreat prices.', style: TextStyle(color: Colors.white, fontSize: 24, height: 1.12, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 12),
-        FilledButton.tonal(
-          style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF126B39), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8)),
-          onPressed: () => setState(() => _tab = 1),
-          child: const Text('Shop now', style: TextStyle(fontWeight: FontWeight.w800)),
+  Widget _hero() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _banners,
+    builder: (context, snapshot) {
+      final banners = snapshot.data ?? [];
+      if (banners.isEmpty) {
+        return Container(
+          height: 210,
+          margin: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF126B39), Color(0xFF269B58)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: const Center(
+            child: Text(
+              'Good choices. Great prices.',
+              style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900),
+            ),
+          ),
+        );
+      }
+      return Column(children: [
+        SizedBox(
+          height: 210,
+          child: PageView.builder(
+            controller: _bannerController,
+            itemCount: banners.length,
+            onPageChanged: (index) => setState(() => _bannerIndex = index),
+            itemBuilder: (context, index) {
+              final banner = banners[index];
+              final image = ApiClient.instance.imageUrl(
+                banner['mobile_image_url'] ?? banner['image_url'] ?? banner['image'],
+              );
+              if (image == null) return const SizedBox.shrink();
+              return GestureDetector(
+                onTap: () => setState(() => _tab = 1),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 18),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
+                  child: CachedNetworkImage(
+                    imageUrl: image,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)),
+                    errorWidget: (_, _, _) => Container(
+                      color: const Color(0xFFF0F3F0),
+                      child: const Center(child: Icon(Icons.image_not_supported_outlined, size: 38)),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
-      ])),
-      const Icon(Icons.shopping_cart_checkout_rounded, color: Color(0x66FFFFFF), size: 88),
+        if (banners.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(banners.length, (index) => Container(
+                width: index == _bannerIndex ? 18 : 6,
+                height: 6,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: index == _bannerIndex ? const Color(0xFF168447) : const Color(0xFFD5DED8),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              )),
+            ),
+          ),
+      ]);
+    },
+  );
+
+  Widget _welcomeOffer() => Container(
+    margin: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFF5E8),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: const Row(children: [
+      Icon(Icons.local_offer_outlined, color: Color(0xFFB96A18)),
+      SizedBox(width: 10),
+      Expanded(child: Text(
+        'Enjoy 5% off your first order. Shop as a guest or create an account.',
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF704214)),
+      )),
     ]),
   );
 
@@ -186,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _categoryRail() => SizedBox(
-    height: 104,
+    height: 154,
     child: FutureBuilder<List<Map<String, dynamic>>>(
       future: _categories,
       builder: (context, snapshot) {
@@ -199,17 +306,33 @@ class _HomeScreenState extends State<HomeScreen> {
           itemCount: categories.length > 12 ? 12 : categories.length,
           separatorBuilder: (_, _) => const SizedBox(width: 10),
           itemBuilder: (context, index) {
-            final name = (categories[index]['name'] ?? 'Shop').toString();
+            final category = categories[index];
+            final name = (category['name'] ?? 'Shop').toString();
+            final image = ApiClient.instance.imageUrl(category['image_url'] ?? category['image']);
             return InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() { _selectedCategoryId = int.tryParse(categories[index]['id']?.toString() ?? ''); _tab = 1; }),
+              onTap: () => setState(() { _selectedCategoryId = int.tryParse(category['id']?.toString() ?? ''); _tab = 1; }),
               child: Container(
-                width: 104,
-                padding: const EdgeInsets.all(12),
+                width: 116,
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(Icons.category_outlined, color: Color(0xFF168447), size: 27),
-                  const SizedBox(height: 7),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 100,
+                      height: 94,
+                      child: image == null
+                        ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF168447), size: 32))
+                        : CachedNetworkImage(
+                            imageUrl: image,
+                            fit: BoxFit.cover,
+                            placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)),
+                            errorWidget: (_, _, _) => Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.image_not_supported_outlined, color: Colors.black26)),
+                          ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Text(name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                 ]),
               ),
