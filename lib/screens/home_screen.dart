@@ -303,7 +303,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     )),
     Expanded(child: FutureBuilder<List<Product>>(
-      future: _loadAllProducts(),
+      future: widget.loadRemoteData ? _loadAllProducts() : Future.value(<Product>[]),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return _errorPanel('Unable to load the catalogue.');
