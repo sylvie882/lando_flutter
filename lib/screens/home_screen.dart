@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../data/api_client.dart';
 import '../models/product.dart';
+import 'customer_pages.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -60,9 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _homeContent(),
             _catalogContent(),
-            const _SimplePage(icon: Icons.shopping_bag_outlined, title: 'Your basket', subtitle: 'Your shopping basket will appear here.'),
-            const _SimplePage(icon: Icons.favorite_border, title: 'Wishlist', subtitle: 'Save products you love for later.'),
-            const _SimplePage(icon: Icons.person_outline, title: 'Your account', subtitle: 'Sign in to manage your account and orders.'),
+            const BasketPage(),
+            const WishlistPage(),
+            const AccountPage(),
           ],
         ),
       ),
@@ -254,6 +255,19 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 7),
           Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF168447))),
           if (product.discountedPrice != null) Text('KSh ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10, decoration: TextDecoration.lineThrough, color: Colors.black45)),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: !product.inStock ? null : () async {
+              try {
+                await ApiClient.instance.post('/cart/add', data: {'product_id': product.id, 'quantity': 1});
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to basket')));
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiClient.instance.errorMessage(e))));
+              }
+            },
+            icon: const Icon(Icons.add_shopping_cart, size: 16),
+            label: Text(product.inStock ? 'Add' : 'Out of stock'),
+          )),
         ]),
       ),
     ]),
