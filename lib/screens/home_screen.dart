@@ -55,13 +55,30 @@ class _HomeScreenState extends State<HomeScreen> {
     return rows.whereType<Map>().map((e) => Product.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
+
   Future<List<Product>> _loadTopDeals() async {
-    final data = await ApiClient.instance.get('/products/discounted', query: {'per_page': 100});
-    final rows = data is Map ? data['data'] : null;
-    if (rows is! List) return [];
-    return rows.whereType<Map>()
+    final first = await ApiClient.instance.get('/products/discounted', query: {'per_page': 100});
+    List<dynamic> rows = first is Map && first['data'] is List ? List<dynamic>.from(first['data']) : [];
+    final lastPage = first is Map
+        ? int.tryParse((first['last_page'] ?? first['meta']?['last_page'] ?? 1).toString()) ?? 1
+        : 1;
+    if (lastPage > 1) {
+      final pages = await Future.wait(List.generate(
+        lastPage - 1,
+        (index) => ApiClient.instance.get('/products/discounted', query: {'per_page': 100, 'page': index + 2}),
+      ));
+      for (final page in pages) {
+        if (page is Map && page['data'] is List) rows.addAll(page['data'] as List);
+      }
+    }
+    final products = rows.whereType<Map>()
         .map((e) => Product.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+    final unique = <int, Product>{};
+    for (final product in products) {
+      unique[product.id] = product;
+    }
+    return unique.values.toList();
   }
 
   Future<List<Product>> _loadNewArrivals() async {
@@ -202,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ])),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
         TextButton(
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact Lando support through the website support page.'))),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportPage())),
           style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 20), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
           child: const Text('Support', style: TextStyle(fontSize: 10, color: Color(0xFF344054), fontWeight: FontWeight.w600)),
         ),
