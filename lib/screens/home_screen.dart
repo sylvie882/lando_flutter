@@ -311,11 +311,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final banners = snapshot.data ?? [];
       if (banners.isEmpty) {
         return Container(
-          height: 300,
-          margin: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: const LinearGradient(
+          width: double.infinity,
+          height: 210,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
               colors: [Color(0xFF003B6F), Color(0xFF004E9A)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -324,63 +323,67 @@ class _HomeScreenState extends State<HomeScreen> {
           child: const Center(
             child: Text(
               'Good choices. Great prices.',
+              textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900),
             ),
           ),
         );
       }
-      return Column(children: [
-        SizedBox(
-          height: 300,
-          child: PageView.builder(
-            controller: _bannerController,
-            itemCount: banners.length,
-            onPageChanged: (index) => setState(() => _bannerIndex = index),
-            itemBuilder: (context, index) {
-              final banner = banners[index];
-              final image = ApiClient.instance.imageUrl(_firstImage(banner, [
-                'mobile_image_url', 'image_url', 'image', 'mobile_image',
-                'banner_image', 'image_path',
-              ]));
-              if (image == null) return const SizedBox.shrink();
-              return GestureDetector(
-                onTap: () => setState(() => _tab = 1),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 18),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
-                  child: CachedNetworkImage(
-                    imageUrl: image,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)),
-                    errorWidget: (_, _, _) => Container(
-                      color: const Color(0xFFF0F3F0),
-                      child: const Center(child: Icon(Icons.image_not_supported_outlined, size: 38)),
+      return LayoutBuilder(builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final heroHeight = (width * 0.56).clamp(180.0, 360.0);
+        return Column(children: [
+          SizedBox(
+            width: double.infinity,
+            height: heroHeight,
+            child: PageView.builder(
+              controller: _bannerController,
+              itemCount: banners.length,
+              onPageChanged: (index) => setState(() => _bannerIndex = index),
+              itemBuilder: (context, index) {
+                final banner = banners[index];
+                final image = ApiClient.instance.imageUrl(_firstImage(banner, [
+                  'mobile_image_url', 'image_url', 'image', 'mobile_image',
+                  'banner_image', 'image_path',
+                ]));
+                if (image == null) return const SizedBox.shrink();
+                return GestureDetector(
+                  onTap: () => setState(() => _tab = 1),
+                  child: SizedBox.expand(
+                    child: CachedNetworkImage(
+                      imageUrl: image,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.center,
+                      placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)),
+                      errorWidget: (_, _, _) => Container(
+                        color: const Color(0xFFF0F3F0),
+                        child: const Center(child: Icon(Icons.image_not_supported_outlined, size: 38)),
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
-        ),
-        if (banners.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(banners.length, (index) => Container(
-                width: index == _bannerIndex ? 18 : 6,
-                height: 6,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                decoration: BoxDecoration(
-                  color: index == _bannerIndex ? const Color(0xFF004E9A) : const Color(0xFFD5DED8),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              )),
+                );
+              },
             ),
           ),
-      ]);
+          if (banners.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(banners.length, (index) => Container(
+                  width: index == _bannerIndex ? 18 : 6,
+                  height: 6,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: index == _bannerIndex ? const Color(0xFF004E9A) : const Color(0xFFD5DED8),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                )),
+              ),
+            ),
+        ]);
+      });
     },
   );
 
