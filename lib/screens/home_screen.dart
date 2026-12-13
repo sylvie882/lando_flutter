@@ -23,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Product>> _homeProducts;
   late Future<List<Map<String, dynamic>>> _categories;
   late Future<List<Map<String, dynamic>>> _banners;
+  late Future<List<Map<String, dynamic>>> _promotions;
   final _search = TextEditingController();
   final PageController _bannerController = PageController();
   Timer? _bannerTimer;
@@ -37,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _homeProducts = widget.loadRemoteData ? _loadHomeProducts() : Future.value(<Product>[]);
     _categories = widget.loadRemoteData ? _loadCategories() : Future.value(<Map<String, dynamic>>[]);
     _banners = widget.loadRemoteData ? _loadBanners() : Future.value(<Map<String, dynamic>>[]);
+    _promotions = widget.loadRemoteData ? _loadPublicPromotions() : Future.value(<Map<String, dynamic>>[]);
     _startBannerRotation();
   }
 
@@ -46,6 +48,16 @@ class _HomeScreenState extends State<HomeScreen> {
     _bannerTimer?.cancel();
     _bannerController.dispose();
     super.dispose();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadPublicPromotions() async {
+    final data = await ApiClient.instance.get('/promotions');
+    final rows = data is List ? data : (data is Map ? data['data'] : null);
+    if (rows is! List) return [];
+    return rows.whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .where((row) => row['is_active'] == true && row['is_public'] == true)
+        .toList();
   }
 
   Future<List<Product>> _loadFeatured() async {
@@ -254,7 +266,21 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 20), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
           child: const Text('Support', style: TextStyle(fontSize: 10, color: Color(0xFF344054), fontWeight: FontWeight.w600)),
         ),
-        const Text('5% OFF first order', style: TextStyle(fontSize: 10, color: Color(0xFF004E9A), fontWeight: FontWeight.w900)),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _promotions,
+          builder: (context, snapshot) {
+            final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+            if (rows.isEmpty) return const SizedBox.shrink();
+            final promo = rows.first;
+            final code = (promo['code'] ?? '').toString();
+            final name = (promo['name'] ?? 'Special offer').toString();
+            final value = promo['discount_value']?.toString() ?? '';
+            final suffix = promo['type'] == 'percentage' ? '%' : '';
+            return Text('$name · $code · $value$suffix OFF',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, color: Color(0xFF004E9A), fontWeight: FontWeight.w900));
+          },
+        ),
       ]),
       const SizedBox(width: 8),
       IconButton(onPressed: () => setState(() => _tab = 2), icon: const Icon(Icons.shopping_bag_outlined)),
