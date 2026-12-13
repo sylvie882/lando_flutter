@@ -56,7 +56,7 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => (await dio.get(path, queryParameters: query)).data;
   Future<dynamic> post(String path, {Object? data}) async => (await dio.post(path, data: data)).data;
   Future<dynamic> put(String path, {Object? data}) async => (await dio.put(path, data: data)).data;
-  Future<dynamic> delete(String path) async => (await dio.delete(path)).data;
+  Future<dynamic> delete(String path, {Object? data}) async => (await dio.delete(path, data: data)).data;
   String errorMessage(Object error) {
     if (error is DioException) {
       final data = error.response?.data;
