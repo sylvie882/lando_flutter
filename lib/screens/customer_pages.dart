@@ -85,7 +85,7 @@ class AccountPage extends StatelessWidget {
             const SizedBox(height: 16),
             TextField(
               controller: confirmationController,
-              obscureText: true,
+              obscureText: false,
               autofocus: true,
               decoration: const InputDecoration(
                 labelText: 'Type DELETE',
