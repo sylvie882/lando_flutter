@@ -15,7 +15,7 @@ if (keystorePropertiesFile.exists()) {
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 
 android {
-    namespace = "co.lando.lando_hypermarket"
+    namespace = "co.ke.lando.hypermarket"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "co.lando.lando_hypermarket"
+        applicationId = "co.ke.lando.hypermarket"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
