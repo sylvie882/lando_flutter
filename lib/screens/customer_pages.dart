@@ -72,7 +72,7 @@ class AccountPage extends StatelessWidget {
   final bool loadRemoteData;
 
   Future<void> _deleteAccount(BuildContext context) async {
-    final passwordController = TextEditingController();
+    final confirmationController = TextEditingController();
     final password = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -81,14 +81,14 @@ class AccountPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('This action cannot be undone. Your profile and account-only data will be deleted. Order and payment records may be retained where required by law. Enter your password to continue.'),
+            const Text('This action cannot be undone. Your profile and account-only data will be deleted. Order and payment records may be retained where required by law. Type DELETE to confirm.'),
             const SizedBox(height: 16),
             TextField(
-              controller: passwordController,
+              controller: confirmationController,
               obscureText: true,
               autofocus: true,
               decoration: const InputDecoration(
-                labelText: 'Account password',
+                labelText: 'Type DELETE',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -101,17 +101,17 @@ class AccountPage extends StatelessWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(dialogContext, passwordController.text),
+            onPressed: () => Navigator.pop(dialogContext, confirmationController.text.trim()),
             child: const Text('Delete account'),
           ),
         ],
       ),
     );
-    passwordController.dispose();
+    confirmationController.dispose();
     if (password == null) return;
-    if (password.trim().isEmpty) {
+    if (password.trim() != 'DELETE') {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter your password to confirm deletion.')),
+        const SnackBar(content: Text('Type DELETE to confirm account deletion.')),
       );
       return;
     }
@@ -119,7 +119,7 @@ class AccountPage extends StatelessWidget {
     try {
       await ApiClient.instance.delete(
         '/user/account',
-        data: {'password': password, 'confirmation': 'DELETE'},
+        data: {'confirmation': password},
       );
       await ApiClient.instance.clearToken();
       if (!context.mounted) return;
