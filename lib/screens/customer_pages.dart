@@ -110,6 +110,7 @@ class AccountPage extends StatelessWidget {
     confirmationController.dispose();
     if (password == null) return;
     if (password.trim() != 'DELETE') {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Type DELETE to confirm account deletion.')),
       );
