@@ -331,7 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final heroHeight = (width * 0.56).clamp(180.0, 360.0);
+        final heroHeight = (width * 0.56).clamp(180.0, 360.0).toDouble();
         return Column(children: [
           SizedBox(
             width: double.infinity,
