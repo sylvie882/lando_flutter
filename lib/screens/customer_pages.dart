@@ -67,13 +67,149 @@ class _SignInPageState extends State<SignInPage>{
  Future<void> _login()async{setState(()=>_busy=true);try{final identifier=_email.text.trim();final credentials=<String,dynamic>{if(identifier.contains('@'))'email':identifier else 'phone':identifier,'password':_password.text};final r=await ApiClient.instance.post('/login',data:credentials);if(r is Map&&r['token']!=null){await ApiClient.instance.saveToken(r['token'].toString());if(mounted)Navigator.pop(context,true);}else{setState(()=>_error='The server did not return a sign-in token.');}}catch(e){setState(()=>_error=ApiClient.instance.errorMessage(e));}finally{if(mounted)setState(()=>_busy=false);}}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Sign in')),body:ListView(padding:const EdgeInsets.all(22),children:[const Icon(Icons.account_circle_outlined,color:_green,size:62),const SizedBox(height:16),const Text('Welcome back',textAlign:TextAlign.center,style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:22),TextField(controller:_email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email address or phone number',border:OutlineInputBorder())),const SizedBox(height:12),TextField(controller:_password,obscureText:true,decoration:const InputDecoration(labelText:'Password',border:OutlineInputBorder())),if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.red)),const SizedBox(height:14),FilledButton(onPressed:_busy?null:_login,child:_busy?const CircularProgressIndicator():const Text('Sign in')),TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ForgotPasswordPage())),child:const Text('Forgot password?')),TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const RegisterPage())),child:const Text('Create a new account'))]));
 }
-class AccountPage extends StatelessWidget{const AccountPage({super.key,this.loadRemoteData=true});final bool loadRemoteData;@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My account')),body:ListView(padding:const EdgeInsets.all(16),children:[
- FutureBuilder<bool>(future:loadRemoteData?ApiClient.instance.isSignedIn:Future.value(false),builder:(c,s)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person,color:_green)),title:Text(s.data==true?'Your account':'Sign in to your account'),subtitle:const Text('Manage your shopping and orders'),trailing:const Icon(Icons.chevron_right),onTap:()async{if(s.data!=true)await Navigator.push(c,MaterialPageRoute(builder:(_)=>const SignInPage()));}))),
- _link(context,Icons.receipt_long,'My orders',const OrdersPage()),_link(context,Icons.location_on_outlined,'Delivery addresses',const AddressesPage()),_link(context,Icons.favorite_border,'Wishlist',const WishlistPage()),_link(context,Icons.local_shipping_outlined,'Track an order',const TrackOrderPage()),_link(context,Icons.local_offer_outlined,'Deals & promotions',const PromotionsPage()),_link(context,Icons.help_outline,'Customer support',const SupportPage()),_link(context,Icons.autorenew,'Subscriptions',const SubscriptionsPage()),_link(context,Icons.notifications_none,'Notifications',const NotificationsPage()),
- OutlinedButton.icon(onPressed:()async{try{await ApiClient.instance.post('/logout');}catch(_){}await ApiClient.instance.clearToken();if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Signed out')));},icon:const Icon(Icons.logout),label:const Text('Sign out'))
- ]));
- Widget _link(BuildContext c,IconData i,String t,Widget p)=>Card(child:ListTile(leading:Icon(i,color:_green),title:Text(t),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>p))));
+class AccountPage extends StatelessWidget {
+  const AccountPage({super.key, this.loadRemoteData = true});
+  final bool loadRemoteData;
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final passwordController = TextEditingController();
+    final password = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete your Lando account?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('This action cannot be undone. Your profile and account-only data will be deleted. Order and payment records may be retained where required by law. Enter your password to continue.'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Account password',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, passwordController.text),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    passwordController.dispose();
+    if (password == null) return;
+    if (password.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter your password to confirm deletion.')),
+      );
+      return;
+    }
+
+    try {
+      await ApiClient.instance.delete(
+        '/user/account',
+        data: {'password': password, 'confirmation': 'DELETE'},
+      );
+      await ApiClient.instance.clearToken();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your Lando account has been deleted.')),
+      );
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const AccountPage()),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ApiClient.instance.errorMessage(error))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My account')),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        FutureBuilder<bool>(
+          future: loadRemoteData ? ApiClient.instance.isSignedIn : Future.value(false),
+          builder: (context, snapshot) {
+            final signedIn = snapshot.data == true;
+            return Column(
+              children: [
+                Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.person, color: _green)),
+                    title: Text(signedIn ? 'Your account' : 'Sign in to your account'),
+                    subtitle: const Text('Manage your shopping and orders'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      if (!signedIn) {
+                        await Navigator.push(context, MaterialPageRoute(builder: (_) => const SignInPage()));
+                      }
+                    },
+                  ),
+                ),
+                if (signedIn)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+                      title: const Text('Delete account', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Permanently delete your Lando account'),
+                      onTap: () => _deleteAccount(context),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        _link(context, Icons.receipt_long, 'My orders', const OrdersPage()),
+        _link(context, Icons.location_on_outlined, 'Delivery addresses', const AddressesPage()),
+        _link(context, Icons.favorite_border, 'Wishlist', const WishlistPage()),
+        _link(context, Icons.local_shipping_outlined, 'Track an order', const TrackOrderPage()),
+        _link(context, Icons.local_offer_outlined, 'Deals & promotions', const PromotionsPage()),
+        _link(context, Icons.help_outline, 'Customer support', const SupportPage()),
+        _link(context, Icons.autorenew, 'Subscriptions', const SubscriptionsPage()),
+        _link(context, Icons.notifications_none, 'Notifications', const NotificationsPage()),
+        OutlinedButton.icon(
+          onPressed: () async {
+            try { await ApiClient.instance.post('/logout'); } catch (_) {}
+            await ApiClient.instance.clearToken();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signed out')));
+            }
+          },
+          icon: const Icon(Icons.logout),
+          label: const Text('Sign out'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _link(BuildContext context, IconData icon, String title, Widget page) =>
+    Card(
+      child: ListTile(
+        leading: Icon(icon, color: _green),
+        title: Text(title),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+      ),
+    );
 }
+
 class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key});
   @override State<OrdersPage> createState()=>_OrdersPageState();
