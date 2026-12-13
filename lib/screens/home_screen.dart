@@ -170,10 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadInteractiveBanners() async {
-    final data = await ApiClient.instance.get('/banners', query: {
-      'type': 'interactive',
-      'limit': 12,
-    });
+    final data = await ApiClient.instance.get('/banners/interactive', query: {'limit': 12});
     final rows = _extractRows(data, ['data', 'banners', 'items']);
     return rows.whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
@@ -193,8 +190,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final slug = (banner['category_slug'] ?? '').toString();
     if (slug.isNotEmpty) {
       _categories.then((categories) {
-        final match = categories.where((category) =>
-            (category['slug'] ?? '').toString() == slug).firstOrNull;
+        Map<String, dynamic>? match;
+        for (final category in categories) {
+          if ((category['slug'] ?? '').toString() == slug) { match = category; break; }
+        }
         if (!mounted) return;
         setState(() {
           _selectedCategoryId = int.tryParse(match?['id']?.toString() ?? '');
