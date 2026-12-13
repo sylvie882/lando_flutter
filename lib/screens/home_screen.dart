@@ -23,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Product>> _homeProducts;
   late Future<List<Map<String, dynamic>>> _categories;
   late Future<List<Map<String, dynamic>>> _banners;
+  late Future<List<Map<String, dynamic>>> _interactiveBanners;
   late Future<List<Map<String, dynamic>>> _promotions;
   final _search = TextEditingController();
   final PageController _bannerController = PageController();
@@ -38,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _homeProducts = widget.loadRemoteData ? _loadHomeProducts() : Future.value(<Product>[]);
     _categories = widget.loadRemoteData ? _loadCategories() : Future.value(<Map<String, dynamic>>[]);
     _banners = widget.loadRemoteData ? _loadBanners() : Future.value(<Map<String, dynamic>>[]);
+    _interactiveBanners = widget.loadRemoteData ? _loadInteractiveBanners() : Future.value(<Map<String, dynamic>>[]);
     _promotions = widget.loadRemoteData ? _loadPublicPromotions() : Future.value(<Map<String, dynamic>>[]);
     _startBannerRotation();
   }
@@ -167,6 +169,123 @@ class _HomeScreenState extends State<HomeScreen> {
           .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
   }
 
+  Future<List<Map<String, dynamic>>> _loadInteractiveBanners() async {
+    final data = await ApiClient.instance.get('/banners', query: {
+      'type': 'interactive',
+      'limit': 12,
+    });
+    final rows = _extractRows(data, ['data', 'banners', 'items']);
+    return rows.whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .where((row) => row['is_active'] == true || row['is_active'] == 1 ||
+            row['is_active']?.toString().toLowerCase() == 'true')
+        .where((row) => _firstImage(row, ['image_url', 'image', 'mobile_image_url', 'mobile_image']) != null)
+        .toList()
+      ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
+          .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
+  }
+
+  void _openInteractiveBanner(Map<String, dynamic> banner) {
+    final id = int.tryParse(banner['id']?.toString() ?? '');
+    if (id != null) {
+      ApiClient.instance.post('/banners/$id/track-click').catchError((_) => null);
+    }
+    final slug = (banner['category_slug'] ?? '').toString();
+    if (slug.isNotEmpty) {
+      _categories.then((categories) {
+        final match = categories.where((category) =>
+            (category['slug'] ?? '').toString() == slug).firstOrNull;
+        if (!mounted) return;
+        setState(() {
+          _selectedCategoryId = int.tryParse(match?['id']?.toString() ?? '');
+          _tab = 1;
+        });
+      });
+    } else {
+      setState(() => _tab = 1);
+    }
+  }
+
+  Widget _interactiveBannerRail() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _interactiveBanners,
+    builder: (context, snapshot) {
+      final banners = snapshot.data ?? const <Map<String, dynamic>>[];
+      if (banners.isEmpty) return const SizedBox.shrink();
+      return SizedBox(
+        height: 142,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          scrollDirection: Axis.horizontal,
+          itemCount: banners.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (context, index) {
+            final banner = banners[index];
+            final desktopImage = ApiClient.instance.imageUrl(_firstImage(banner, ['image_url', 'image']));
+            final mobileImage = ApiClient.instance.imageUrl(_firstImage(banner, ['mobile_image_url', 'mobile_image'])) ?? desktopImage;
+            final title = (banner['title'] ?? '').toString();
+            final subtitle = (banner['subtitle'] ?? '').toString();
+            return SizedBox(
+              width: 264,
+              child: Material(
+                color: const Color(0xFFEAF2FB),
+                borderRadius: BorderRadius.circular(13),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _openInteractiveBanner(banner),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (mobileImage != null)
+                        CachedNetworkImage(
+                          imageUrl: mobileImage,
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
+                          errorWidget: (_, _, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
+                        ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Color(0xCC071B32)],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 13, right: 13, bottom: 12,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (title.isNotEmpty) Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                            if (subtitle.isNotEmpty) Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        right: 10, top: 10,
+                        child: Container(
+                          width: 28, height: 28,
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          child: const Icon(Icons.arrow_forward_rounded, size: 17, color: Color(0xFF004E9A)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+
   void _startBannerRotation() {
     _bannerTimer = Timer.periodic(const Duration(seconds: 6), (_) async {
       final banners = await _banners;
@@ -188,8 +307,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _homeProducts = _loadHomeProducts();
       _categories = _loadCategories();
       _banners = _loadBanners();
+      _interactiveBanners = _loadInteractiveBanners();
     });
-    await Future.wait([_featured, _topDeals, _newArrivals, _homeProducts, _categories, _banners]);
+    await Future.wait([_featured, _topDeals, _newArrivals, _homeProducts, _categories, _banners, _interactiveBanners]);
   }
 
   @override
@@ -232,6 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SliverToBoxAdapter(child: _header()),
           SliverToBoxAdapter(child: _searchBar()),
           SliverToBoxAdapter(child: _hero()),
+          SliverToBoxAdapter(child: _interactiveBannerRail()),
           SliverToBoxAdapter(child: _sectionTitle('Shop by department', 'All categories', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _categoryRail()),
           SliverToBoxAdapter(child: _topDealsSection()),
