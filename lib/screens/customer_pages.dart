@@ -726,7 +726,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>{
   @override void dispose(){_email.dispose();super.dispose();}
   Future<void> _send()async{
     setState(()=>_busy=true);
-    try{final result=await ApiClient.instance.post('/forgot-password',data:{'email':_email.text.trim()});setState((){_success=true;_message=result is Map?(result['message']?.toString()??'Reset instructions sent.'): 'Reset instructions sent.';});}
+    try{final result=await ApiClient.instance.post('/forgot-password',data:{'email':_email.text.trim()});setState((){_success=true;_message='If an account exists for this email, a reset link has been sent. Open the email on this device and follow the link to choose a new password. You can then sign in here with that password.';});}
     catch(e){setState(()=>_message=ApiClient.instance.errorMessage(e));}
     finally{if(mounted)setState(()=>_busy=false);}
   }
