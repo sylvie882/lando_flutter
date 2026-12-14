@@ -10,6 +10,7 @@ class Product {
     this.categoryName,
     this.rating,
     this.inStock = true,
+    this.stockQuantity,
   });
 
   final int id;
@@ -20,6 +21,7 @@ class Product {
   final String? categoryName;
   final double? rating;
   final bool inStock;
+  final int? stockQuantity;
 
   double get displayPrice => discountedPrice ?? price;
 
@@ -69,6 +71,7 @@ class Product {
       categoryName: category is Map ? category['name']?.toString() : null,
       rating: number(json['rating']),
       inStock: (int.tryParse(json['stock_quantity']?.toString() ?? '1') ?? 1) > 0,
+      stockQuantity: int.tryParse(json['stock_quantity']?.toString() ?? ''),
     );
   }
 }
