@@ -537,14 +537,14 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
       const SizedBox(height:18),const Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/${widget.productId}/reviews'),builder:(c,r){if(r.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(r.hasError)return const Text('Reviews are currently unavailable.');final rows=r.data is Map?(r.data['data'] as List? ?? []):(r.data is List?r.data:[]);if(rows.isEmpty)return const Text('No reviews yet.');return Column(children:rows.take(8).map<Widget>((e)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(e['title']?.toString()??e['user']?['name']?.toString()??'Customer'),subtitle:Text(e['comment']?.toString()??e['review']?.toString()??''))).toList());}),
        const SizedBox(height:22),const Text('You may also like',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-       FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/\${widget.productId}/related'),builder:(c,r){
+       FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/${widget.productId}/related'),builder:(c,r){
          if(r.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();
          final payload=r.data;
          final rows=payload is Map?(payload['data'] is List?payload['data'] as List:payload['products'] is List?payload['products'] as List:<dynamic>[]):payload is List?payload:<dynamic>[];
          if(rows.isEmpty)return const SizedBox.shrink();
          return Column(children:rows.take(6).whereType<Map>().map<Widget>((item){
            final relatedId=int.tryParse(item['id']?.toString()??'');
-           return ListTile(contentPadding:EdgeInsets.zero,title:Text((item['name']??'Product').toString()),subtitle:Text('KSh \${item['final_price']??item['discounted_price']??item['price']??''}'),trailing:const Icon(Icons.chevron_right),onTap:relatedId==null?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ProductDetailPage(productId:relatedId))));
+           return ListTile(contentPadding:EdgeInsets.zero,title:Text((item['name']??'Product').toString()),subtitle:Text('KSh ${item['final_price']??item['discounted_price']??item['price']??''}'),trailing:const Icon(Icons.chevron_right),onTap:relatedId==null?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ProductDetailPage(productId:relatedId))));
          }).toList());
        }),
     ]);
