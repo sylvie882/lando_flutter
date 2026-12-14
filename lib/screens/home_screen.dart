@@ -25,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Map<String, dynamic>>> _banners;
   late Future<List<Map<String, dynamic>>> _interactiveBanners;
   late Future<List<Map<String, dynamic>>> _promotions;
+  late Future<String?> _storeLogo;
   final _search = TextEditingController();
   final PageController _bannerController = PageController();
   Timer? _bannerTimer;
@@ -42,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _banners = widget.loadRemoteData ? _loadBanners() : Future.value(<Map<String, dynamic>>[]);
     _interactiveBanners = widget.loadRemoteData ? _loadInteractiveBanners() : Future.value(<Map<String, dynamic>>[]);
     _promotions = widget.loadRemoteData ? _loadPublicPromotions() : Future.value(<Map<String, dynamic>>[]);
+    _storeLogo = widget.loadRemoteData ? _loadStoreLogo() : Future.value(null);
     _startBannerRotation();
   }
 
@@ -51,6 +53,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _bannerTimer?.cancel();
     _bannerController.dispose();
     super.dispose();
+  }
+
+  Future<String?> _loadStoreLogo() async {
+    final response = await ApiClient.instance.get('/store/branding');
+    final root = response is Map ? response : const <dynamic, dynamic>{};
+    final data = root['data'] is Map ? root['data'] as Map : root;
+    final logo = data['logo_url'] ?? data['logo'] ?? data['store_logo_url'];
+    return ApiClient.instance.imageUrl(logo);
   }
 
   Future<List<Map<String, dynamic>>> _loadPublicPromotions() async {
@@ -187,15 +197,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadInteractiveBanners() async {
-    final data = await ApiClient.instance.get('/banners/interactive', query: {'limit': 12});
-    final rows = _extractRows(data, ['data', 'banners', 'items']);
+    dynamic response;
+    try {
+      response = await ApiClient.instance.get('/banners/interactive', query: {'limit': 60});
+    } catch (_) {
+      response = await ApiClient.instance.get('/banners', query: {'type': 'interactive', 'limit': 60});
+    }
+    var rows = _extractRows(response, ['data', 'banners', 'items', 'results']);
+    // Match the website's public feed fallback if the dedicated feed returns no records.
+    if (rows.isEmpty) {
+      try {
+        final fallback = await ApiClient.instance.get('/banners', query: {'type': 'interactive', 'limit': 60});
+        rows = _extractRows(fallback, ['data', 'banners', 'items', 'results']);
+      } catch (_) {}
+    }
     return rows.whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
-        .where((row) => row['is_active'] == true || row['is_active'] == 1 ||
-            row['is_active']?.toString().toLowerCase() == 'true')
-        .where((row) => (row['type'] ?? 'interactive').toString().toLowerCase() == 'interactive')
-        .where((row) => (row['title'] ?? '').toString().trim().isNotEmpty)
-        .where((row) => _firstImage(row, ['desktop_image_url', 'image_url', 'image', 'desktop_image', 'mobile_image_url', 'mobile_image']) != null)
+        .where((row) {
+          final active = row['is_active'];
+          final isActive = active == null || active == true || active == 1 ||
+              active.toString().toLowerCase() == 'true' || active.toString() == '1';
+          final type = (row['type'] ?? 'interactive').toString().toLowerCase();
+          final image = _firstImage(row, [
+            'desktop_image_url', 'image_url', 'image', 'desktop_image',
+            'mobile_image_url', 'mobile_image', 'banner_image', 'image_path',
+          ]);
+          return isActive && (type == 'interactive' || type.isEmpty) && image != null;
+        })
         .toList()
       ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
           .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
@@ -257,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
             return SizedBox(
               width: cardWidth,
               child: Material(
-                color: const Color(0xFFEAF2FB),
+                color: const Color(0xFFF7F7F5),
                 borderRadius: BorderRadius.circular(13),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -268,8 +296,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (bannerImage != null)
                         CachedNetworkImage(
                           imageUrl: bannerImage,
-                          fit: BoxFit.cover,
-                          placeholder: (_, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
+                          fit: BoxFit.contain,
+                          placeholder: (_, _) => const ColoredBox(color: Color(0xFFF7F7F5)),
                           errorWidget: (_, _, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
                         ),
 
@@ -370,16 +398,25 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _header() => Padding(
     padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
     child: Row(children: [
-      Container(
-        width: 42, height: 42,
-        decoration: BoxDecoration(color: const Color(0xFF004E9A), borderRadius: BorderRadius.circular(12)),
-        child: const Icon(Icons.shopping_basket_rounded, color: Colors.white, size: 25),
+      FutureBuilder<String?>(
+        future: _storeLogo,
+        builder: (context, snapshot) {
+          final logo = snapshot.data;
+          if (logo == null || logo.isEmpty) return const SizedBox(width: 132, height: 44);
+          return SizedBox(
+            width: 132,
+            height: 44,
+            child: CachedNetworkImage(
+              imageUrl: logo,
+              fit: BoxFit.contain,
+              alignment: Alignment.centerLeft,
+              placeholder: (_, _) => const SizedBox.shrink(),
+              errorWidget: (_, _, _) => const SizedBox.shrink(),
+            ),
+          );
+        },
       ),
-      const SizedBox(width: 10),
-      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('LANDO', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.1, color: Color(0xFF004E9A))),
-        Text('HYPERMARKET', style: TextStyle(fontSize: 9, letterSpacing: 2.2, fontWeight: FontWeight.w700, color: Color(0xFF65736A))),
-      ])),
+      const Spacer(),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
         TextButton(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportPage())),
@@ -486,22 +523,6 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           ),
-          if (banners.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(banners.length, (index) => Container(
-                  width: index == _bannerIndex ? 18 : 6,
-                  height: 6,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: index == _bannerIndex ? const Color(0xFF004E9A) : const Color(0xFFD5DED8),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                )),
-              ),
-            ),
         ]);
       });
     },
