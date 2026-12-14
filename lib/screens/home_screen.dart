@@ -319,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
         slivers: [
           SliverToBoxAdapter(child: _header()),
           SliverToBoxAdapter(child: _searchBar()),
-          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 1), child: _hero())),
+          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 1), child: _hero())),
           SliverToBoxAdapter(child: _interactiveBannerRail()),
           SliverToBoxAdapter(child: _sectionTitle('Shop by department', 'All categories', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _categoryRail()),
@@ -401,7 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (banners.isEmpty) {
         return Container(
           width: double.infinity,
-          height: 210,
+          height: 140,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               colors: [Color(0xFF003B6F), Color(0xFF004E9A)],
@@ -420,7 +420,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final heroHeight = (width * 0.55).clamp(180.0, 280.0).toDouble();
+        final heroHeight = (width * 0.38).clamp(125.0, 160.0).toDouble();
         return Column(children: [
           SizedBox(
             width: double.infinity,
