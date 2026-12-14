@@ -211,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final banners = snapshot.data ?? const <Map<String, dynamic>>[];
       if (banners.isEmpty) return const SizedBox.shrink();
       return LayoutBuilder(builder: (context, constraints) {
-        final cardWidth = ((constraints.maxWidth - 32 - 16) / 3).clamp(88.0, 180.0);
+        final cardWidth = ((constraints.maxWidth - 32 - 16) / 3).clamp(88.0, 180.0).toDouble();
         return SizedBox(
         height: 142,
         child: ListView.separated(
@@ -603,7 +603,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return Column(children: [
         _sectionTitle('Top deals', 'View all', () => setState(() => _tab = 1)),
         LayoutBuilder(builder: (context, constraints) {
-          final width = ((constraints.maxWidth - 36 - 16) / 3).clamp(96.0, 190.0);
+          final width = ((constraints.maxWidth - 36 - 16) / 3).clamp(96.0, 190.0).toDouble();
           return SizedBox(
             height: 360,
             child: ListView.separated(
