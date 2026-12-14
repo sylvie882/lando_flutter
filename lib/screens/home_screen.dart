@@ -29,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final PageController _bannerController = PageController();
   Timer? _bannerTimer;
   int _bannerIndex = 0;
+  String _homeActiveTab = 'fruits';
 
   @override
   void initState() {
@@ -92,7 +93,13 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final product in products) {
       unique[product.id] = product;
     }
-    return unique.values.toList();
+    final sorted = unique.values.toList();
+    sorted.sort((a, b) {
+      final discountA = a.price > 0 ? (a.price - a.displayPrice) / a.price : 0.0;
+      final discountB = b.price > 0 ? (b.price - b.displayPrice) / b.price : 0.0;
+      return discountB.compareTo(discountA);
+    });
+    return sorted;
   }
 
   Future<List<Product>> _loadNewArrivals() async {
@@ -110,12 +117,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
 
   Future<List<Product>> _loadHomeProducts() async {
-    final data = await ApiClient.instance.get('/products', query: {'per_page': 12});
-    final rows = data is Map ? data['data'] : null;
-    if (rows is! List) return [];
-    return rows.whereType<Map>()
-        .map((e) => Product.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
+    if (_homeActiveTab == 'offers') {
+      final responses = await Future.wait([
+        ApiClient.instance.get('/products', query: {'per_page': 100, 'category_id': 45}),
+        ApiClient.instance.get('/products', query: {'per_page': 100, 'category_id': 46}),
+      ]);
+      final products = <Product>[];
+      for (final response in responses) {
+        final rows = _extractRows(response, ['data', 'products', 'items']);
+        products.addAll(rows.whereType<Map>().map((e) => Product.fromJson(Map<String, dynamic>.from(e))));
+      }
+      return products.where((p) => p.discountedPrice != null && p.discountedPrice! > 0 && p.discountedPrice! < p.price).toList();
+    }
+    final categoryId = _homeActiveTab == 'vegetables' ? 46 : 45;
+    final data = await ApiClient.instance.get('/products', query: {'per_page': 100, 'category_id': categoryId});
+    final rows = _extractRows(data, ['data', 'products', 'items']);
+    return rows.whereType<Map>().map((e) => Product.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
   List<dynamic> _extractRows(dynamic payload, List<String> keys) {
@@ -687,29 +704,52 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
 
-  Widget _homeProductsGrid() => FutureBuilder<List<Product>>(
-    future: _homeProducts,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-      }
-      if (snapshot.hasError || (snapshot.data ?? []).isEmpty) return const SizedBox.shrink();
-      final products = snapshot.data!;
-      return LayoutBuilder(builder: (context, constraints) {
-        final width = (constraints.maxWidth - 36 - 16) / 3;
-        return SizedBox(
-          height: 250,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            itemCount: products.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) => SizedBox(width: width, child: _productCard(products[index])),
-          ),
-        );
-      });
-    },
+  Widget _homeProductsGrid() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+        child: Wrap(spacing: 8, children: [
+          ChoiceChip(label: const Text('🍎 Fruits'), selected: _homeActiveTab == 'fruits', onSelected: (_) => _setHomeTab('fruits')),
+          ChoiceChip(label: const Text('🥦 Vegetables'), selected: _homeActiveTab == 'vegetables', onSelected: (_) => _setHomeTab('vegetables')),
+          ChoiceChip(label: const Text('🏷️ Offers'), selected: _homeActiveTab == 'offers', onSelected: (_) => _setHomeTab('offers')),
+        ]),
+      ),
+      FutureBuilder<List<Product>>(
+        future: _homeProducts,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+          }
+          if (snapshot.hasError || (snapshot.data ?? []).isEmpty) {
+            return const Padding(padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12), child: Text('No products available in this selection yet.', style: TextStyle(color: Colors.black54)));
+          }
+          final products = snapshot.data!;
+          return LayoutBuilder(builder: (context, constraints) {
+            final width = (constraints.maxWidth - 36 - 16) / 3;
+            return SizedBox(
+              height: 250,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                itemCount: products.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) => SizedBox(width: width, child: _productCard(products[index])),
+              ),
+            );
+          });
+        },
+      ),
+    ],
   );
+
+  void _setHomeTab(String tab) {
+    if (_homeActiveTab == tab) return;
+    setState(() {
+      _homeActiveTab = tab;
+      _homeProducts = _loadHomeProducts();
+    });
+  }
 
   Widget _catalogContent() => Column(children: [
     Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 12), child: Row(children: [
