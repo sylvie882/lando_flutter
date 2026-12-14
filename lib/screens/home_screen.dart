@@ -223,8 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, index) {
             final banner = banners[index];
-            final desktopImage = ApiClient.instance.imageUrl(_firstImage(banner, ['image_url', 'image']));
-            final mobileImage = ApiClient.instance.imageUrl(_firstImage(banner, ['mobile_image_url', 'mobile_image'])) ?? desktopImage;
+            final bannerImage = ApiClient.instance.imageUrl(_firstImage(banner, ['desktop_image_url', 'image_url', 'image', 'desktop_image', 'mobile_image_url', 'mobile_image']));
             return SizedBox(
               width: cardWidth,
               child: Material(
@@ -236,9 +235,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (mobileImage != null)
+                      if (bannerImage != null)
                         CachedNetworkImage(
-                          imageUrl: mobileImage,
+                          imageUrl: bannerImage,
                           fit: BoxFit.cover,
                           placeholder: (_, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
                           errorWidget: (_, _, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
@@ -439,7 +438,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ]));
                 if (image == null) return const SizedBox.shrink();
                 return GestureDetector(
-                  onTap: () => setState(() => _tab = 1),
+                  onTap: () => _openInteractiveBanner(banner),
                   child: SizedBox.expand(
                     child: CachedNetworkImage(
                       imageUrl: image,
