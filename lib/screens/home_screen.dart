@@ -208,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final link = (banner['button_link'] ?? banner['link'] ?? '').toString();
     final path = Uri.tryParse(link)?.path ?? link;
-    final productId = RegExp(r'/products/(\\d+)').firstMatch(path)?.group(1);
+    final productId = RegExp(r'/products/(\d+)').firstMatch(path)?.group(1);
     if (productId != null) {
       final parsedId = int.tryParse(productId);
       if (parsedId != null) Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailPage(productId: parsedId)));
