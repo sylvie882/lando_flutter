@@ -197,36 +197,38 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadInteractiveBanners() async {
-    dynamic response;
+    List<Map<String, dynamic>> normalize(dynamic response) {
+      final rows = _extractRows(response, ['data', 'banners', 'items', 'results']);
+      return rows.whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .where((row) {
+            final active = row['is_active'];
+            final isActive = active == null || active == true || active == 1 ||
+                active.toString().toLowerCase() == 'true' || active.toString() == '1';
+            final type = (row['type'] ?? 'interactive').toString().toLowerCase();
+            final image = _firstImage(row, [
+              'desktop_image_url', 'image_url', 'image', 'desktop_image',
+              'mobile_image_url', 'mobile_image', 'banner_image', 'image_path',
+            ]);
+            return isActive && (type == 'interactive' || type.isEmpty) && image != null;
+          })
+          .toList()
+        ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
+            .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
+    }
+
     try {
-      response = await ApiClient.instance.get('/banners/interactive', query: {'limit': 60});
+      final primary = await ApiClient.instance.get('/banners/interactive', query: {'limit': 60});
+      final visible = normalize(primary);
+      if (visible.isNotEmpty) return visible;
+    } catch (_) {}
+
+    try {
+      final fallback = await ApiClient.instance.get('/banners', query: {'type': 'interactive', 'limit': 60});
+      return normalize(fallback);
     } catch (_) {
-      response = await ApiClient.instance.get('/banners', query: {'type': 'interactive', 'limit': 60});
+      return [];
     }
-    var rows = _extractRows(response, ['data', 'banners', 'items', 'results']);
-    // Match the website's public feed fallback if the dedicated feed returns no records.
-    if (rows.isEmpty) {
-      try {
-        final fallback = await ApiClient.instance.get('/banners', query: {'type': 'interactive', 'limit': 60});
-        rows = _extractRows(fallback, ['data', 'banners', 'items', 'results']);
-      } catch (_) {}
-    }
-    return rows.whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .where((row) {
-          final active = row['is_active'];
-          final isActive = active == null || active == true || active == 1 ||
-              active.toString().toLowerCase() == 'true' || active.toString() == '1';
-          final type = (row['type'] ?? 'interactive').toString().toLowerCase();
-          final image = _firstImage(row, [
-            'desktop_image_url', 'image_url', 'image', 'desktop_image',
-            'mobile_image_url', 'mobile_image', 'banner_image', 'image_path',
-          ]);
-          return isActive && (type == 'interactive' || type.isEmpty) && image != null;
-        })
-        .toList()
-      ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
-          .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
   }
 
   void _openInteractiveBanner(Map<String, dynamic> banner) {
