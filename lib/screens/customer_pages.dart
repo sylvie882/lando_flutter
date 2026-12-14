@@ -21,7 +21,7 @@ class _BasketPageState extends State<BasketPage> {
     return Column(children:[Expanded(child:ListView.separated(padding:const EdgeInsets.all(16),itemCount:items.length,separatorBuilder:(_,_)=>const Divider(height:22),itemBuilder:(context,i){
       final item=items[i] as Map; final p=item['product'] is Map?item['product'] as Map:{}; final qty=int.tryParse(item['quantity'].toString())??1; final price=double.tryParse((item['price']??p['price']??0).toString())??0;
       return Row(children:[Container(width:70,height:70,decoration:BoxDecoration(color:const Color(0xFFF0F3F0),borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.shopping_bag_outlined,color:_green)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text((p['name']??'Product').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),Text('KSh ${price.toStringAsFixed(0)}',style:const TextStyle(color:_green,fontWeight:FontWeight.w800)),Row(children:[IconButton(onPressed:()=>_change(item,qty-1),icon:const Icon(Icons.remove_circle_outline),visualDensity:VisualDensity.compact),Text('$qty'),IconButton(onPressed:()=>_change(item,qty+1),icon:const Icon(Icons.add_circle_outline),visualDensity:VisualDensity.compact),const Spacer(),TextButton(onPressed:()=>_change(item,0),child:const Text('Remove',style:TextStyle(color:Colors.red)))])]))]);
-    })),SafeArea(top:false,child:Container(padding:const EdgeInsets.all(18),color:Colors.white,child:Column(children:[Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Subtotal'),Text('KSh ${total.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18))]),const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:() async { final done=await Navigator.push(context,MaterialPageRoute(builder:(_)=>const CheckoutPage())); if(done==true)_reload(); },child:const Text('Proceed to checkout')))])))]);
+    })),SafeArea(top:false,child:Container(padding:const EdgeInsets.all(18),color:Colors.white,child:Column(children:[Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Subtotal'),Text('KSh ${total.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18))]),if(total<100) Padding(padding:const EdgeInsets.only(top:8,bottom:10),child:Align(alignment:Alignment.centerLeft,child:Text('Minimum order KSh 100 · Add KSh ${(100-total).toStringAsFixed(0)} more. Checkout will try to top up your last item.',style:const TextStyle(fontSize:12,color:Color(0xFF9A5B13),fontWeight:FontWeight.w600)))),const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:() async { final done=await Navigator.push(context,MaterialPageRoute(builder:(_)=>const CheckoutPage())); if(done==true)_reload(); },child:const Text('Proceed to checkout')))])))]);
   }));
 }
 class CheckoutPage extends StatefulWidget { const CheckoutPage({super.key}); @override State<CheckoutPage> createState()=>_CheckoutPageState(); }
@@ -34,6 +34,44 @@ class _CheckoutPageState extends State<CheckoutPage>{
  Future<void> _place() async{
   if(_mpesa.text.trim().isEmpty || (!_signedIn && [_name,_email,_phone,_address,_city,_postal].any((c)=>c.text.trim().isEmpty)) || (_signedIn && _selectedAddressId==null)){setState(()=>_message='Complete the required delivery and payment details.');return;}
   setState(()=>_busy=true);try{
+   // Enforce the website's KSh 100 minimum before an order is created.
+   final cartResponse=await ApiClient.instance.get('/cart');
+   final cartRoot=cartResponse is Map && cartResponse['cart'] is Map ? cartResponse['cart'] as Map : cartResponse is Map ? cartResponse : const <dynamic,dynamic>{};
+   final cartItems=cartRoot['items'] is List ? cartRoot['items'] as List : <dynamic>[];
+   double cartSubtotal=0;
+   for(final raw in cartItems){
+    if(raw is! Map) continue;
+    final product=raw['product'] is Map ? raw['product'] as Map : const <dynamic,dynamic>{};
+    final price=double.tryParse((raw['price']??product['final_price']??product['discounted_price']??product['price']??0).toString())??0;
+    final quantity=int.tryParse((raw['quantity']??0).toString())??0;
+    cartSubtotal+=price*quantity;
+   }
+   if(cartSubtotal<100){
+    if(cartItems.isEmpty) throw Exception('Your basket is empty. Add products before checkout.');
+    final last=cartItems.last;
+    if(last is! Map) throw Exception('Your basket must total at least KSh 100. Add another product.');
+    final product=last['product'] is Map ? last['product'] as Map : const <dynamic,dynamic>{};
+    final lineId=last['id'];
+    final unitPrice=double.tryParse((last['price']??product['final_price']??product['discounted_price']??product['price']??0).toString())??0;
+    final currentQuantity=int.tryParse((last['quantity']??0).toString())??0;
+    if(lineId==null || unitPrice<=0 || currentQuantity<1) throw Exception('Your basket must total at least KSh 100. Add another product to continue.');
+    final extraQuantity=((100-cartSubtotal)/unitPrice).ceil();
+    final stock=int.tryParse((product['stock_quantity']??last['stock_quantity']??'').toString());
+    if(stock!=null && stock>0 && currentQuantity+extraQuantity>stock) throw Exception('Not enough stock to reach KSh 100. Add another available product to continue.');
+    await ApiClient.instance.put('/cart/items/$lineId',data:{'quantity':currentQuantity+extraQuantity});
+    final refreshed=await ApiClient.instance.get('/cart');
+    final refreshedRoot=refreshed is Map && refreshed['cart'] is Map ? refreshed['cart'] as Map : refreshed is Map ? refreshed : const <dynamic,dynamic>{};
+    final refreshedItems=refreshedRoot['items'] is List ? refreshedRoot['items'] as List : <dynamic>[];
+    var refreshedSubtotal=0.0;
+    for(final raw in refreshedItems){
+     if(raw is! Map) continue;
+     final p=raw['product'] is Map ? raw['product'] as Map : const <dynamic,dynamic>{};
+     final price=double.tryParse((raw['price']??p['final_price']??p['discounted_price']??p['price']??0).toString())??0;
+     final quantity=int.tryParse((raw['quantity']??0).toString())??0;
+     refreshedSubtotal+=price*quantity;
+    }
+    if(refreshedSubtotal<100) throw Exception('Your basket must total at least KSh 100. Add another product to continue.');
+   }
    final checkoutData=<String,dynamic>{'payment_method':'mpesa','shipping_method':_shipping,'notes':_notes.text.trim()}; if(_promo.text.trim().isNotEmpty) checkoutData['promo_code']=_promo.text.trim().toUpperCase(); if(_signedIn){checkoutData['address_id']=_selectedAddressId;}else{checkoutData.addAll({'guest_name':_name.text.trim(),'guest_email':_email.text.trim(),'guest_phone':_phone.text.trim(),'guest_address_line_1':_address.text.trim(),'guest_city':_city.text.trim(),'guest_country':'Kenya','guest_postal_code':_postal.text.trim()});} final created=await ApiClient.instance.post('/checkout',data:checkoutData);
    final order=created is Map?created['order']:null;final id=order is Map?order['id']:null;_orderNumber=order is Map?order['order_number']?.toString():null; _orderId=int.tryParse(id.toString());
    if(id==null)throw Exception('Order created but no order identifier was returned.');
@@ -463,6 +501,19 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
   bool _busy=false;
   @override void initState(){super.initState();_future=ApiClient.instance.get('/products/${widget.productId}');}
   Future<void> _action(String path,{Object? data})async{setState(()=>_busy=true);try{await ApiClient.instance.post(path,data:data);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Done')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}finally{if(mounted)setState(()=>_busy=false);}}
+  Future<void> _addToBasket(Map product) async {
+    setState(()=>_busy=true);
+    try {
+      final price=double.tryParse((product['final_price']??product['discounted_price']??product['price']??0).toString())??0;
+      final stock=int.tryParse((product['stock_quantity']??'').toString());
+      final quantity=await ApiClient.instance.addProductToCart(productId:widget.productId,unitPrice:price,stockQuantity:stock);
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
+        quantity>1?'$quantity × ${product['name']??'Product'} added to meet the KSh 100 minimum.':'Added to basket',
+      )));
+    } catch(e) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));
+    } finally { if(mounted)setState(()=>_busy=false); }
+  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Product details')),body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
     if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
     if(s.hasError)return _empty(Icons.cloud_off,'Unable to load product',ApiClient.instance.errorMessage(s.error!));
@@ -471,7 +522,7 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
       AspectRatio(aspectRatio:1,child:Container(color:const Color(0xFFF0F3F0),child:image==null?const Icon(Icons.image_outlined,size:70,color:Colors.black26):Image.network(image.startsWith('http')?image:'https://api.hypermarket.co.ke/storage/${image.replaceFirst(RegExp(r'^/'), '')}',fit:BoxFit.contain,errorBuilder:(c,e,st)=>const Icon(Icons.image_not_supported_outlined,size:60)))),
       const SizedBox(height:18),Text(name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text('KSh $price',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:_green)),
       if(p['description']!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(p['description'].toString())),
-      const SizedBox(height:18),FilledButton.icon(onPressed:_busy?null:()=>_action('/cart/add',data:{'product_id':widget.productId,'quantity':1}),icon:const Icon(Icons.add_shopping_cart),label:const Text('Add to basket')),
+      const SizedBox(height:18),FilledButton.icon(onPressed:_busy?null:()=>_addToBasket(p),icon:const Icon(Icons.add_shopping_cart),label:const Text('Add to basket')),
       OutlinedButton.icon(onPressed:_busy?null:()=>_action('/wishlist/${widget.productId}'),icon:const Icon(Icons.favorite_border),label:const Text('Save to wishlist')),
       const SizedBox(height:18),const Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/${widget.productId}/reviews'),builder:(c,r){if(r.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(r.hasError)return const Text('Reviews are currently unavailable.');final rows=r.data is Map?(r.data['data'] as List? ?? []):(r.data is List?r.data:[]);if(rows.isEmpty)return const Text('No reviews yet.');return Column(children:rows.take(8).map<Widget>((e)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(e['title']?.toString()??e['user']?['name']?.toString()??'Customer'),subtitle:Text(e['comment']?.toString()??e['review']?.toString()??''))).toList());}),
