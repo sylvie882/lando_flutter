@@ -210,13 +210,15 @@ class _HomeScreenState extends State<HomeScreen> {
     builder: (context, snapshot) {
       final banners = snapshot.data ?? const <Map<String, dynamic>>[];
       if (banners.isEmpty) return const SizedBox.shrink();
-      return SizedBox(
+      return LayoutBuilder(builder: (context, constraints) {
+        final cardWidth = ((constraints.maxWidth - 32 - 16) / 3).clamp(88.0, 180.0);
+        return SizedBox(
         height: 142,
         child: ListView.separated(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           scrollDirection: Axis.horizontal,
           itemCount: banners.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, index) {
             final banner = banners[index];
             final desktopImage = ApiClient.instance.imageUrl(_firstImage(banner, ['image_url', 'image']));
@@ -224,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
             final title = (banner['title'] ?? '').toString();
             final subtitle = (banner['subtitle'] ?? '').toString();
             return SizedBox(
-              width: 264,
+              width: cardWidth,
               child: Material(
                 color: const Color(0xFFEAF2FB),
                 borderRadius: BorderRadius.circular(13),
@@ -281,7 +283,8 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
-      );
+        );
+      });
     },
   );
 
@@ -576,7 +579,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final products = snapshot.data ?? [];
       if (products.isEmpty) return const Padding(padding: EdgeInsets.all(22), child: Center(child: Text('New products are coming soon.')));
       return LayoutBuilder(builder: (context, constraints) {
-        final width = (constraints.maxWidth - 46) / 2;
+        final width = (constraints.maxWidth - 36 - 16) / 3;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Wrap(
@@ -600,7 +603,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return Column(children: [
         _sectionTitle('Top deals', 'View all', () => setState(() => _tab = 1)),
         LayoutBuilder(builder: (context, constraints) {
-          final width = (constraints.maxWidth * 0.44).clamp(150.0, 230.0);
+          final width = ((constraints.maxWidth - 36 - 16) / 3).clamp(96.0, 190.0);
           return SizedBox(
             height: 360,
             child: ListView.separated(
@@ -628,7 +631,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (snapshot.hasError || (snapshot.data ?? []).isEmpty) return const SizedBox.shrink();
       final products = snapshot.data!;
       return LayoutBuilder(builder: (context, constraints) {
-        final width = (constraints.maxWidth - 46) / 2;
+        final width = (constraints.maxWidth - 36 - 16) / 3;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Wrap(
@@ -642,39 +645,62 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _productCard(Product product) => Container(
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFEAEAEA))),
     clipBehavior: Clip.antiAlias,
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       AspectRatio(
-        aspectRatio: 1.12,
-        child: product.imageUrl == null
-          ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.image_outlined, size: 42, color: Colors.black26))
-          : CachedNetworkImage(imageUrl: product.imageUrl!, fit: BoxFit.contain, placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)), errorWidget: (_, _, _) => const Icon(Icons.image_not_supported_outlined, color: Colors.black26)),
+        aspectRatio: 1,
+        child: Stack(children: [
+          Positioned.fill(
+            child: product.imageUrl == null
+              ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.image_outlined, size: 34, color: Colors.black26))
+              : CachedNetworkImage(imageUrl: product.imageUrl!, fit: BoxFit.contain, placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)), errorWidget: (_, _, _) => const Icon(Icons.image_not_supported_outlined, color: Colors.black26)),
+          ),
+          Positioned(
+            right: 6, bottom: 6,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Material(
+                color: Colors.white, shape: const CircleBorder(), elevation: 2,
+                child: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'View product',
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailPage(productId: product.id))),
+                  icon: const Icon(Icons.remove_red_eye_outlined, size: 18, color: Color(0xFF263238)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Material(
+                color: product.inStock ? const Color(0xFF166534) : Colors.grey,
+                shape: const CircleBorder(), elevation: 2,
+                child: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Add to cart',
+                  onPressed: !product.inStock ? null : () async {
+                    try {
+                      await ApiClient.instance.post('/cart/add', data: {'product_id': product.id, 'quantity': 1});
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to basket')));
+                    } catch (e) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiClient.instance.errorMessage(e))));
+                    }
+                  },
+                  icon: const Icon(Icons.add_shopping_cart, size: 18, color: Colors.white),
+                ),
+              ),
+            ]),
+          ),
+        ]),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(11, 9, 11, 12),
+        padding: const EdgeInsets.fromLTRB(7, 7, 7, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 7),
-          Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF004E9A))),
-          if (product.discountedPrice != null) Text('KSh ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10, decoration: TextDecoration.lineThrough, color: Colors.black45)),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: TextButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailPage(productId: product.id))),
-            child: const Text('View details'),
-          )),
-          SizedBox(width: double.infinity, child: OutlinedButton.icon(
-            onPressed: !product.inStock ? null : () async {
-              try {
-                await ApiClient.instance.post('/cart/add', data: {'product_id': product.id, 'quantity': 1});
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to basket')));
-              } catch (e) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiClient.instance.errorMessage(e))));
-              }
-            },
-            icon: const Icon(Icons.add_shopping_cart, size: 16),
-            label: Text(product.inStock ? 'Add' : 'Out of stock'),
-          )),
+          Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 5),
+          Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF004E9A))),
+          if (product.discountedPrice != null) Text('KSh ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 9, decoration: TextDecoration.lineThrough, color: Colors.black45)),
         ]),
       ),
     ]),
@@ -690,7 +716,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (snapshot.hasError || (snapshot.data ?? []).isEmpty) return const SizedBox.shrink();
       final products = snapshot.data!;
       return LayoutBuilder(builder: (context, constraints) {
-        final width = (constraints.maxWidth - 46) / 2;
+        final width = (constraints.maxWidth - 36 - 16) / 3;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Wrap(
@@ -736,7 +762,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: GridView.builder(
             padding: const EdgeInsets.all(14),
             physics: const AlwaysScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .68, crossAxisSpacing: 10, mainAxisSpacing: 12),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, childAspectRatio: .52, crossAxisSpacing: 10, mainAxisSpacing: 12),
             itemCount: products.length,
             itemBuilder: (_, i) => _productCard(products[i]),
           ),
