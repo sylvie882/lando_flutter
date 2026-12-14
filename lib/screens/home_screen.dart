@@ -176,7 +176,9 @@ class _HomeScreenState extends State<HomeScreen> {
         .map((row) => Map<String, dynamic>.from(row))
         .where((row) => row['is_active'] == true || row['is_active'] == 1 ||
             row['is_active']?.toString().toLowerCase() == 'true')
-        .where((row) => _firstImage(row, ['image_url', 'image', 'mobile_image_url', 'mobile_image']) != null)
+        .where((row) => (row['type'] ?? 'interactive').toString().toLowerCase() == 'interactive')
+        .where((row) => (row['title'] ?? '').toString().trim().isNotEmpty)
+        .where((row) => _firstImage(row, ['desktop_image_url', 'image_url', 'image', 'desktop_image', 'mobile_image_url', 'mobile_image']) != null)
         .toList()
       ..sort((a, b) => (int.tryParse(a['order']?.toString() ?? '0') ?? 0)
           .compareTo(int.tryParse(b['order']?.toString() ?? '0') ?? 0));
@@ -187,22 +189,22 @@ class _HomeScreenState extends State<HomeScreen> {
     if (id != null) {
       ApiClient.instance.post('/banners/$id/track-click').catchError((_) => null);
     }
-    final slug = (banner['category_slug'] ?? '').toString();
-    if (slug.isNotEmpty) {
-      _categories.then((categories) {
-        Map<String, dynamic>? match;
+    final link = (banner['button_link'] ?? banner['link'] ?? '').toString();
+    final linkedCategory = RegExp(r'/categories/([^/?#]+)').firstMatch(link)?.group(1);
+    final slug = (banner['category_slug'] ?? linkedCategory ?? '').toString();
+    _categories.then((categories) {
+      Map<String, dynamic>? match;
+      if (slug.isNotEmpty) {
         for (final category in categories) {
           if ((category['slug'] ?? '').toString() == slug) { match = category; break; }
         }
-        if (!mounted) return;
-        setState(() {
-          _selectedCategoryId = int.tryParse(match?['id']?.toString() ?? '');
-          _tab = 1;
-        });
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedCategoryId = int.tryParse(match?['id']?.toString() ?? '');
+        _tab = 1;
       });
-    } else {
-      setState(() => _tab = 1);
-    }
+    });
   }
 
   Widget _interactiveBannerRail() => FutureBuilder<List<Map<String, dynamic>>>(
@@ -663,8 +665,16 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: 'Add to cart',
               onPressed: !product.inStock ? null : () async {
                 try {
-                  await ApiClient.instance.post('/cart/add', data: {'product_id': product.id, 'quantity': 1});
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to basket')));
+                  final quantity = await ApiClient.instance.addProductToCart(
+                    productId: product.id,
+                    unitPrice: product.displayPrice,
+                    stockQuantity: product.stockQuantity,
+                  );
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(quantity > 1
+                      ? '$quantity × ${product.name} added to meet the KSh 100 minimum.'
+                      : '${product.name} added to basket'),
+                  ));
                 } catch (e) {
                   if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiClient.instance.errorMessage(e))));
                 }
