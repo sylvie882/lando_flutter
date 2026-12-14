@@ -213,9 +213,9 @@ class _HomeScreenState extends State<HomeScreen> {
       return LayoutBuilder(builder: (context, constraints) {
         final cardWidth = ((constraints.maxWidth - 32 - 16) / 3).clamp(88.0, 180.0).toDouble();
         return SizedBox(
-        height: 142,
+        height: 130,
         child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           scrollDirection: Axis.horizontal,
           itemCount: banners.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -377,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _searchBar() => Padding(
-    padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+    padding: const EdgeInsets.fromLTRB(18, 2, 18, 4),
     child: TextField(
       controller: _search,
       textInputAction: TextInputAction.search,
@@ -457,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           if (banners.length > 1)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: 4),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(banners.length, (index) => Container(
