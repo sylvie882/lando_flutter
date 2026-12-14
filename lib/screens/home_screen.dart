@@ -239,43 +239,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (mobileImage != null)
                         CachedNetworkImage(
                           imageUrl: mobileImage,
-                          fit: BoxFit.cover,
+                          fit: BoxFit.contain,
                           placeholder: (_, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
                           errorWidget: (_, _, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
                         ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCC071B32)],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 13, right: 13, bottom: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (title.isNotEmpty) Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
-                            if (subtitle.isNotEmpty) Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        right: 10, top: 10,
-                        child: Container(
-                          width: 28, height: 28,
-                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                          child: const Icon(Icons.arrow_forward_rounded, size: 17, color: Color(0xFF004E9A)),
-                        ),
-                      ),
+
                     ],
                   ),
                 ),
@@ -454,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final heroHeight = width / 3;
+        final heroHeight = (width * 0.55).clamp(180.0, 280.0).toDouble();
         return Column(children: [
           SizedBox(
             width: double.infinity,
@@ -580,12 +548,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (products.isEmpty) return const Padding(padding: EdgeInsets.all(22), child: Center(child: Text('New products are coming soon.')));
       return LayoutBuilder(builder: (context, constraints) {
         final width = (constraints.maxWidth - 36 - 16) / 3;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 12,
-            children: products.take(12).map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
+        return SizedBox(
+          height: 250,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            itemCount: products.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) => SizedBox(width: width, child: _productCard(products[index])),
           ),
         );
       });
@@ -605,7 +575,7 @@ class _HomeScreenState extends State<HomeScreen> {
         LayoutBuilder(builder: (context, constraints) {
           final width = ((constraints.maxWidth - 36 - 16) / 3).clamp(96.0, 190.0).toDouble();
           return SizedBox(
-            height: 360,
+            height: 250,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -632,12 +602,14 @@ class _HomeScreenState extends State<HomeScreen> {
       final products = snapshot.data!;
       return LayoutBuilder(builder: (context, constraints) {
         final width = (constraints.maxWidth - 36 - 16) / 3;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 12,
-            children: products.take(8).map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
+        return SizedBox(
+          height: 250,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            itemCount: products.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) => SizedBox(width: width, child: _productCard(products[index])),
           ),
         );
       });
@@ -717,12 +689,14 @@ class _HomeScreenState extends State<HomeScreen> {
       final products = snapshot.data!;
       return LayoutBuilder(builder: (context, constraints) {
         final width = (constraints.maxWidth - 36 - 16) / 3;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 12,
-            children: products.map((product) => SizedBox(width: width, child: _productCard(product))).toList(),
+        return SizedBox(
+          height: 250,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            itemCount: products.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) => SizedBox(width: width, child: _productCard(products[index])),
           ),
         );
       });
