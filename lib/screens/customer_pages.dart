@@ -499,7 +499,10 @@ class ProductDetailPage extends StatefulWidget {
 class _ProductDetailPageState extends State<ProductDetailPage>{
   late Future<dynamic> _future;
   bool _busy=false;
-  @override void initState(){super.initState();_future=ApiClient.instance.get('/products/${widget.productId}');}
+  bool _inWishlist=false;
+  int _quantity=1;
+  @override void initState(){super.initState();_future=ApiClient.instance.get('/products/${widget.productId}');_loadWishlistStatus();}
+  Future<void> _loadWishlistStatus() async { try { final r=await ApiClient.instance.get('/wishlist/check/${widget.productId}'); final data=r is Map && r['data'] is Map ? r['data'] as Map : r; if(mounted)setState(()=>_inWishlist=data is Map && (data['in_wishlist']==true || data['is_in_wishlist']==true)); } catch (_) {} }
   Future<void> _action(String path,{Object? data})async{setState(()=>_busy=true);try{await ApiClient.instance.post(path,data:data);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Done')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}finally{if(mounted)setState(()=>_busy=false);}}
   Future<void> _addToBasket(Map product) async {
     setState(()=>_busy=true);
@@ -532,8 +535,9 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
       AspectRatio(aspectRatio:1,child:Container(color:const Color(0xFFF0F3F0),child:image==null?const Icon(Icons.image_outlined,size:70,color:Colors.black26):InteractiveViewer(minScale:1,maxScale:3,child:Image.network(image.startsWith('http')?image:'https://api.hypermarket.co.ke/storage/${image.replaceFirst(RegExp(r'^/'), '')}',fit:BoxFit.contain,errorBuilder:(c,e,st)=>const Icon(Icons.image_not_supported_outlined,size:60))))),
       const SizedBox(height:18),Text(name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text('KSh $price',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:_green)),
       if(p['description']!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(p['description'].toString())),
+      const SizedBox(height:14),Row(children:[const Text('Quantity',style:TextStyle(fontWeight:FontWeight.w700)),const Spacer(),IconButton(onPressed:_quantity>1?()=>setState(()=>_quantity--):null,icon:const Icon(Icons.remove_circle_outline)),Text('$_quantity',style:const TextStyle(fontWeight:FontWeight.w800)),IconButton(onPressed:()=>setState(()=>_quantity++),icon:const Icon(Icons.add_circle_outline))]),
       const SizedBox(height:18),FilledButton.icon(onPressed:_busy?null:()=>_addToBasket(p),icon:const Icon(Icons.add_shopping_cart),label:const Text('Add to basket')),
-      OutlinedButton.icon(onPressed:_busy?null:()=>_action('/wishlist/${widget.productId}'),icon:const Icon(Icons.favorite_border),label:const Text('Save to wishlist')),
+      OutlinedButton.icon(onPressed:_busy?null:_toggleWishlist,icon:Icon(_inWishlist?Icons.favorite:Icons.favorite_border,color:_inWishlist?Colors.red:null),label:Text(_inWishlist?'Remove from wishlist':'Save to wishlist')),
       const SizedBox(height:18),const Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/${widget.productId}/reviews'),builder:(c,r){if(r.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(r.hasError)return const Text('Reviews are currently unavailable.');final rows=r.data is Map?(r.data['data'] as List? ?? []):(r.data is List?r.data:[]);if(rows.isEmpty)return const Text('No reviews yet.');return Column(children:rows.take(8).map<Widget>((e)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(e['title']?.toString()??e['user']?['name']?.toString()??'Customer'),subtitle:Text(e['comment']?.toString()??e['review']?.toString()??''))).toList());}),
        const SizedBox(height:22),const Text('You may also like',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
