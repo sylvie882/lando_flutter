@@ -215,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return SizedBox(
         height: 130,
         child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
           scrollDirection: Axis.horizontal,
           itemCount: banners.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -337,7 +337,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+    padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
     child: Row(children: [
       Container(
         width: 42, height: 42,
@@ -377,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _searchBar() => Padding(
-    padding: const EdgeInsets.fromLTRB(18, 2, 18, 4),
+    padding: const EdgeInsets.fromLTRB(18, 0, 18, 2),
     child: TextField(
       controller: _search,
       textInputAction: TextInputAction.search,
@@ -457,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           if (banners.length > 1)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 2),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(banners.length, (index) => Container(
@@ -626,42 +626,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ? Container(color: const Color(0xFFF0F3F0), child: const Icon(Icons.image_outlined, size: 34, color: Colors.black26))
               : CachedNetworkImage(imageUrl: product.imageUrl!, fit: BoxFit.contain, placeholder: (_, _) => Container(color: const Color(0xFFF0F3F0)), errorWidget: (_, _, _) => const Icon(Icons.image_not_supported_outlined, color: Colors.black26)),
           ),
-          Positioned(
-            right: 6, bottom: 6,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Material(
-                color: Colors.white, shape: const CircleBorder(), elevation: 2,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                  padding: EdgeInsets.zero,
-                  tooltip: 'View product',
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailPage(productId: product.id))),
-                  icon: const Icon(Icons.remove_red_eye_outlined, size: 18, color: Color(0xFF263238)),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Material(
-                color: product.inStock ? const Color(0xFF166534) : Colors.grey,
-                shape: const CircleBorder(), elevation: 2,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Add to cart',
-                  onPressed: !product.inStock ? null : () async {
-                    try {
-                      await ApiClient.instance.post('/cart/add', data: {'product_id': product.id, 'quantity': 1});
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to basket')));
-                    } catch (e) {
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiClient.instance.errorMessage(e))));
-                    }
-                  },
-                  icon: const Icon(Icons.add_shopping_cart, size: 18, color: Colors.white),
-                ),
-              ),
-            ]),
-          ),
         ]),
       ),
       Padding(
@@ -671,6 +635,43 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 5),
           Text('KSh ${product.displayPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF004E9A))),
           if (product.discountedPrice != null) Text('KSh ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 9, decoration: TextDecoration.lineThrough, color: Colors.black45)),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(7, 0, 7, 6),
+        child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          SizedBox(
+            width: 26,
+            height: 26,
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+              padding: EdgeInsets.zero,
+              tooltip: 'View product',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailPage(productId: product.id))),
+              icon: const Icon(Icons.remove_red_eye_outlined, size: 14, color: Color(0xFF263238)),
+            ),
+          ),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 26,
+            height: 26,
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+              padding: EdgeInsets.zero,
+              tooltip: 'Add to cart',
+              onPressed: !product.inStock ? null : () async {
+                try {
+                  await ApiClient.instance.post('/cart/add', data: {'product_id': product.id, 'quantity': 1});
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to basket')));
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiClient.instance.errorMessage(e))));
+                }
+              },
+              icon: const Icon(Icons.add_shopping_cart, size: 14, color: Color(0xFF166534)),
+            ),
+          ),
         ]),
       ),
     ]),
