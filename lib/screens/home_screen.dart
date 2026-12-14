@@ -237,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (mobileImage != null)
                         CachedNetworkImage(
                           imageUrl: mobileImage,
-                          fit: BoxFit.contain,
+                          fit: BoxFit.cover,
                           placeholder: (_, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
                           errorWidget: (_, _, _) => const ColoredBox(color: Color(0xFFEAF2FB)),
                         ),
