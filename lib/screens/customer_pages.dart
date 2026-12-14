@@ -503,7 +503,6 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
   int _quantity=1;
   @override void initState(){super.initState();_future=ApiClient.instance.get('/products/${widget.productId}');_loadWishlistStatus();}
   Future<void> _loadWishlistStatus() async { try { final r=await ApiClient.instance.get('/wishlist/check/${widget.productId}'); final data=r is Map && r['data'] is Map ? r['data'] as Map : r; if(mounted)setState(()=>_inWishlist=data is Map && (data['in_wishlist']==true || data['is_in_wishlist']==true)); } catch (_) {} }
-  Future<void> _action(String path,{Object? data})async{setState(()=>_busy=true);try{await ApiClient.instance.post(path,data:data);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Done')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));}finally{if(mounted)setState(()=>_busy=false);}}
   Future<void> _addToBasket(Map product) async {
     setState(()=>_busy=true);
     try {
