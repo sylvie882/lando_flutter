@@ -53,6 +53,39 @@ class ApiClient {
     }
     return '$origin/storage/$path';
   }
+  /// Adds a product while ensuring the basket reaches the KSh 100 minimum.
+  /// Existing basket value and quantity already in the basket are included.
+  Future<int> addProductToCart({
+    required int productId,
+    required double unitPrice,
+    int? stockQuantity,
+  }) async {
+    if (!unitPrice.isFinite || unitPrice <= 0) {
+      throw Exception('This product has an invalid price.');
+    }
+    final response = await get('/cart');
+    final root = response is Map ? (response['cart'] is Map ? response['cart'] : response) : null;
+    final items = root is Map && root['items'] is List ? root['items'] as List : <dynamic>[];
+    var subtotal = 0.0;
+    var existingQuantity = 0;
+    for (final raw in items) {
+      if (raw is! Map) continue;
+      final product = raw['product'] is Map ? raw['product'] as Map : const {};
+      final price = double.tryParse((raw['price'] ?? product['final_price'] ?? product['discounted_price'] ?? product['price'] ?? 0).toString()) ?? 0;
+      final quantity = int.tryParse((raw['quantity'] ?? 0).toString()) ?? 0;
+      subtotal += price * quantity;
+      final itemProductId = int.tryParse((raw['product_id'] ?? product['id'] ?? 0).toString());
+      if (itemProductId == productId) existingQuantity += quantity;
+    }
+    final shortfall = (100 - subtotal).clamp(0, double.infinity);
+    final quantityToAdd = shortfall > 0 ? (shortfall / unitPrice).ceil().clamp(1, 1000000) : 1;
+    if (stockQuantity != null && stockQuantity > 0 && existingQuantity + quantityToAdd > stockQuantity) {
+      throw Exception('Not enough stock to reach the KSh 100 minimum. Add another product to your basket.');
+    }
+    await post('/cart/add', data: {'product_id': productId, 'quantity': quantityToAdd});
+    return quantityToAdd;
+  }
+
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => (await dio.get(path, queryParameters: query)).data;
   Future<dynamic> post(String path, {Object? data}) async => (await dio.post(path, data: data)).data;
   Future<dynamic> put(String path, {Object? data}) async => (await dio.put(path, data: data)).data;
