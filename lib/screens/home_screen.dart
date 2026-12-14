@@ -319,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
         slivers: [
           SliverToBoxAdapter(child: _header()),
           SliverToBoxAdapter(child: _searchBar()),
-          SliverToBoxAdapter(child: _hero()),
+          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 1), child: _hero())),
           SliverToBoxAdapter(child: _interactiveBannerRail()),
           SliverToBoxAdapter(child: _sectionTitle('Shop by department', 'All categories', () => setState(() => _tab = 1))),
           SliverToBoxAdapter(child: _categoryRail()),
