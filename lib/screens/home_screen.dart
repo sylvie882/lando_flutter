@@ -223,8 +223,6 @@ class _HomeScreenState extends State<HomeScreen> {
             final banner = banners[index];
             final desktopImage = ApiClient.instance.imageUrl(_firstImage(banner, ['image_url', 'image']));
             final mobileImage = ApiClient.instance.imageUrl(_firstImage(banner, ['mobile_image_url', 'mobile_image'])) ?? desktopImage;
-            final title = (banner['title'] ?? '').toString();
-            final subtitle = (banner['subtitle'] ?? '').toString();
             return SizedBox(
               width: cardWidth,
               child: Material(
