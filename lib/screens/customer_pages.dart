@@ -509,9 +509,11 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
       final price=double.tryParse((product['final_price']??product['discounted_price']??product['price']??0).toString())??0;
       final stock=int.tryParse((product['stock_quantity']??'').toString());
       final quantity=await ApiClient.instance.addProductToCart(productId:widget.productId,unitPrice:price,stockQuantity:stock,requestedQuantity:_quantity);
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
-        quantity>1?'$quantity × ${product['name']??'Product'} added to meet the KSh 100 minimum.':'Added to basket',
-      )));
+      if(mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
+          quantity>1?'$quantity × ${product['name']??'Product'} added to meet the KSh 100 minimum.':'Added to basket',
+        )));
+      }
     } catch(e) {
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));
     } finally { if(mounted)setState(()=>_busy=false); }
