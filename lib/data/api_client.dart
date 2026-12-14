@@ -79,7 +79,7 @@ class ApiClient {
       if (itemProductId == productId) existingQuantity += quantity;
     }
     final shortfall = (100 - subtotal).clamp(0, double.infinity);
-    final quantityToAdd = (shortfall > 0 ? (shortfall / unitPrice).ceil() : 1).clamp(requestedQuantity.clamp(1, 1000000), 1000000);
+    final quantityToAdd = (shortfall > 0 ? (shortfall / unitPrice).ceil() : 1).clamp(requestedQuantity.clamp(1, 1000000), 1000000).toInt();
     if (stockQuantity != null && stockQuantity > 0 && existingQuantity + quantityToAdd > stockQuantity) {
       throw Exception('Not enough stock to reach the KSh 100 minimum. Add another product to your basket.');
     }
