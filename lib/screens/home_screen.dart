@@ -207,7 +207,20 @@ class _HomeScreenState extends State<HomeScreen> {
       ApiClient.instance.post('/banners/$id/track-click').catchError((_) => null);
     }
     final link = (banner['button_link'] ?? banner['link'] ?? '').toString();
-    final linkedCategory = RegExp(r'/categories/([^/?#]+)').firstMatch(link)?.group(1);
+    final path = Uri.tryParse(link)?.path ?? link;
+    final productId = RegExp(r'/products/(\\d+)').firstMatch(path)?.group(1);
+    if (productId != null) {
+      final parsedId = int.tryParse(productId);
+      if (parsedId != null) Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailPage(productId: parsedId)));
+      return;
+    }
+    if (path.startsWith('/deals') || path.startsWith('/promotions')) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const PromotionsPage()));
+      return;
+    }
+    if (path.startsWith('/cart')) { setState(() => _tab = 2); return; }
+    if (path.startsWith('/wishlist')) { setState(() => _tab = 3); return; }
+    final linkedCategory = RegExp(r'/categories/([^/?#]+)').firstMatch(path)?.group(1);
     final slug = (banner['category_slug'] ?? linkedCategory ?? '').toString();
     _categories.then((categories) {
       Map<String, dynamic>? match;
