@@ -699,11 +699,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     unitPrice: product.displayPrice,
                     stockQuantity: product.stockQuantity,
                   );
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(quantity > 1
-                      ? '$quantity × ${product.name} added to meet the KSh 100 minimum.'
-                      : '${product.name} added to basket'),
-                  ));
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(quantity > 1
+                        ? '$quantity × ${product.name} added to meet the KSh 100 minimum.'
+                        : '${product.name} added to basket'),
+                    ));
+                  }
                 } catch (e) {
                   if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiClient.instance.errorMessage(e))));
                 }
