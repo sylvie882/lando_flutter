@@ -506,7 +506,7 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
     try {
       final price=double.tryParse((product['final_price']??product['discounted_price']??product['price']??0).toString())??0;
       final stock=int.tryParse((product['stock_quantity']??'').toString());
-      final quantity=await ApiClient.instance.addProductToCart(productId:widget.productId,unitPrice:price,stockQuantity:stock);
+      final quantity=await ApiClient.instance.addProductToCart(productId:widget.productId,unitPrice:price,stockQuantity:stock,requestedQuantity:_quantity);
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
         quantity>1?'$quantity × ${product['name']??'Product'} added to meet the KSh 100 minimum.':'Added to basket',
       )));
@@ -514,18 +514,39 @@ class _ProductDetailPageState extends State<ProductDetailPage>{
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));
     } finally { if(mounted)setState(()=>_busy=false); }
   }
+  Future<void> _toggleWishlist() async {
+    setState(()=>_busy=true);
+    try {
+      if(_inWishlist){await ApiClient.instance.delete('/wishlist/${widget.productId}');}
+      else {await ApiClient.instance.post('/wishlist/${widget.productId}');}
+      if(mounted)setState(()=>_inWishlist=!_inWishlist);
+    } catch(e) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ApiClient.instance.errorMessage(e))));
+    } finally {if(mounted)setState(()=>_busy=false);}
+  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Product details')),body:FutureBuilder<dynamic>(future:_future,builder:(context,s){
     if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
     if(s.hasError)return _empty(Icons.cloud_off,'Unable to load product',ApiClient.instance.errorMessage(s.error!));
     final root=s.data;final p=root is Map?(root['product'] is Map?root['product']:root):{};final image=(p['image_url']??p['thumbnail_url']??p['image']??p['thumbnail'])?.toString();final name=(p['name']??'Product').toString();final price=(p['discounted_price']??p['price']??0).toString();
     return ListView(padding:const EdgeInsets.all(18),children:[
-      AspectRatio(aspectRatio:1,child:Container(color:const Color(0xFFF0F3F0),child:image==null?const Icon(Icons.image_outlined,size:70,color:Colors.black26):Image.network(image.startsWith('http')?image:'https://api.hypermarket.co.ke/storage/${image.replaceFirst(RegExp(r'^/'), '')}',fit:BoxFit.contain,errorBuilder:(c,e,st)=>const Icon(Icons.image_not_supported_outlined,size:60)))),
+      AspectRatio(aspectRatio:1,child:Container(color:const Color(0xFFF0F3F0),child:image==null?const Icon(Icons.image_outlined,size:70,color:Colors.black26):InteractiveViewer(minScale:1,maxScale:3,child:Image.network(image.startsWith('http')?image:'https://api.hypermarket.co.ke/storage/${image.replaceFirst(RegExp(r'^/'), '')}',fit:BoxFit.contain,errorBuilder:(c,e,st)=>const Icon(Icons.image_not_supported_outlined,size:60))))),
       const SizedBox(height:18),Text(name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text('KSh $price',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:_green)),
       if(p['description']!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(p['description'].toString())),
       const SizedBox(height:18),FilledButton.icon(onPressed:_busy?null:()=>_addToBasket(p),icon:const Icon(Icons.add_shopping_cart),label:const Text('Add to basket')),
       OutlinedButton.icon(onPressed:_busy?null:()=>_action('/wishlist/${widget.productId}'),icon:const Icon(Icons.favorite_border),label:const Text('Save to wishlist')),
       const SizedBox(height:18),const Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/${widget.productId}/reviews'),builder:(c,r){if(r.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(r.hasError)return const Text('Reviews are currently unavailable.');final rows=r.data is Map?(r.data['data'] as List? ?? []):(r.data is List?r.data:[]);if(rows.isEmpty)return const Text('No reviews yet.');return Column(children:rows.take(8).map<Widget>((e)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(e['title']?.toString()??e['user']?['name']?.toString()??'Customer'),subtitle:Text(e['comment']?.toString()??e['review']?.toString()??''))).toList());}),
+       const SizedBox(height:22),const Text('You may also like',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+       FutureBuilder<dynamic>(future:ApiClient.instance.get('/products/\${widget.productId}/related'),builder:(c,r){
+         if(r.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();
+         final payload=r.data;
+         final rows=payload is Map?(payload['data'] is List?payload['data'] as List:payload['products'] is List?payload['products'] as List:<dynamic>[]):payload is List?payload:<dynamic>[];
+         if(rows.isEmpty)return const SizedBox.shrink();
+         return Column(children:rows.take(6).whereType<Map>().map<Widget>((item){
+           final relatedId=int.tryParse(item['id']?.toString()??'');
+           return ListTile(contentPadding:EdgeInsets.zero,title:Text((item['name']??'Product').toString()),subtitle:Text('KSh \${item['final_price']??item['discounted_price']??item['price']??''}'),trailing:const Icon(Icons.chevron_right),onTap:relatedId==null?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ProductDetailPage(productId:relatedId))));
+         }).toList());
+       }),
     ]);
   }));
 }
